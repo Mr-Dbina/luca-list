@@ -1,3 +1,4 @@
+import { onboardingKey, saveFlags } from '@/features/onboarding/flags';
 import { PROFILE_ID, readOffline, writeOffline } from '@/lib/offlineStore';
 import { toDate } from '@/lib/timestamps';
 import type { UserProfile } from '@/types/domain';
@@ -36,6 +37,8 @@ export async function ensureUserProfile(
     changes: [{ type: 'create', col: 'profile', id: PROFILE_ID, data: profile }],
     result: undefined,
   }));
+  // Only a profile created just now gets the introduction; existing accounts returned above.
+  await saveFlags([[onboardingKey(uid), 'pending']]);
   return { ...profile, createdAt: null, updatedAt: null };
 }
 

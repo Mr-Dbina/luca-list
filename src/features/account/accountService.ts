@@ -1,6 +1,7 @@
 import { deleteUser, type User } from 'firebase/auth';
 import { deleteDoc, getDocsFromServer, limit, query, writeBatch, type CollectionReference } from 'firebase/firestore';
 
+import { removeAccountFlags } from '@/features/onboarding/flags';
 import { db } from '@/lib/firebase';
 import { discardOfflineData } from '@/lib/offlineStore';
 import { projectsCol, tasksCol, userDoc } from '@/lib/paths';
@@ -43,6 +44,7 @@ export async function runDeleteStep(step: DeleteStep, user: User): Promise<void>
       return;
     case 'profile':
       await deleteDoc(userDoc(user.uid));
+      await removeAccountFlags(user.uid);
       return;
     case 'auth':
       await deleteUser(user);

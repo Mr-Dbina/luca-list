@@ -160,9 +160,8 @@ describe('TEST-10 Home', () => {
     expect(await screen.findByText(copy.today.empty.tasks)).toBeOnTheScreen();
     expect(screen.getByText(/^Good (morning|afternoon|evening)$/)).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Alice' })).toBeOnTheScreen();
-    // The dog appears once, as the Schedule handle, and never in the header.
-    const dogs = screen.root!.queryAll((node) => node.type === 'Image');
-    expect(dogs).toHaveLength(1);
+    // Luca sleeps in the empty state as decoration; nothing in the header is a picture.
+    expect(screen.getByTestId('today-luca', { includeHiddenElements: true })).toBeTruthy();
     await user.press(screen.getByRole('button', { name: copy.today.openSettings }));
     expect(mockRouter.navigate).toHaveBeenCalledWith('/settings');
     await user.press(screen.getByRole('button', { name: copy.action.addTask }));

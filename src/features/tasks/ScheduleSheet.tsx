@@ -21,7 +21,7 @@ export function priorityBar(task: Task, colors: ThemeColors): string {
 }
 
 // Dog handle, title, date strip, and room for the raised add button: the least the collapsed sheet can show.
-const MIN_PEEK = 160;
+export const MIN_PEEK = 160;
 const MAX_PEEK = 340;
 
 // How much of the sheet shows on Home while it is collapsed: whatever the cards above it leave free.

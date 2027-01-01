@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
   Pressable,
@@ -13,11 +13,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Luca, type LucaHandle } from '@/components';
 import { AppButton, AppText, ErrorState, IconButton, SectionHeader, Skeleton, SkeletonBlock } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { LucaBanner } from '@/features/onboarding/LucaBanner';
+import { useOnboarding } from '@/features/onboarding/OnboardingProvider';
+import { TodayTour } from '@/features/onboarding/TodayTour';
 import { DailyProgressCard } from '@/features/tasks/DailyProgressCard';
 import { replaceTask, useFocusLoad, useToggleTask } from '@/features/tasks/hooks';
-import { priorityBar, schedulePeek, ScheduleSheet } from '@/features/tasks/ScheduleSheet';
+import { MIN_PEEK, priorityBar, schedulePeek, ScheduleSheet } from '@/features/tasks/ScheduleSheet';
 import { greetingKey, matchesSearch } from '@/features/tasks/taskLists';
 import { listHome } from '@/features/tasks/taskService';
 import { copy, fmt } from '@/lib/copy';
@@ -29,8 +33,14 @@ import type { Task } from '@/types/domain';
 const DAYS_BACK = 2;
 const DAYS_SHOWN = 14;
 
-// Where the cards end at the default font size. Used until the real position is measured.
+// Where the cards start and end at the default font size. Used until the real position is measured.
+const CARDS_TOP = 240;
 const CARDS_BOTTOM = 396;
+
+// The section header and gaps around the empty state.
+const EMPTY_CHROME = 60;
+const MIN_LUCA = 88;
+const MAX_LUCA = 160;
 
 // Below this height the full-size header and cards would not fit above the collapsed Schedule.
 const COMPACT_HEIGHT = 580;
@@ -94,6 +104,9 @@ export default function TodayScreen() {
   const [height, setHeight] = useState(window.height);
   const compact = height < COMPACT_HEIGHT;
   const [cardsBottom, setCardsBottom] = useState(CARDS_BOTTOM);
+  const [cardsTop, setCardsTop] = useState(CARDS_TOP);
+  // He takes what is left above the collapsed Schedule, so the text and button stay in view.
+  const lucaSize = Math.max(MIN_LUCA, Math.min(MAX_LUCA, height - MIN_PEEK - cardsTop - EMPTY_CHROME));
   const peek = schedulePeek(height, cardsBottom);
   const [search, setSearch] = useState('');
   const today = todayLocalDate();
@@ -112,6 +125,21 @@ export default function TodayScreen() {
     [setData],
   );
   const toggle = useToggleTask(applyTask, loaded.refresh);
+  const { tour } = useOnboarding();
+  const [ticked, setTicked] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
+  const cheer = useRef<LucaHandle>(null);
+  useEffect(() => {
+    if (celebrating) cheer.current?.bounce(3);
+  }, [celebrating]);
+
+  const tick = (task: Task) => {
+    const finishing = task.status !== 'done';
+    const rest = (data?.scheduled ?? []).filter((item) => item.dueDate === today && item.id !== task.id);
+    setCelebrating(finishing && !tour && task.dueDate === today && rest.every((item) => item.status === 'done'));
+    if (finishing && tour) setTicked(true);
+    void toggle(task);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -168,8 +196,9 @@ export default function TodayScreen() {
         testID="home-cards"
         style={styles.tasks}
         onLayout={({ nativeEvent: { layout } }) => {
-          // Only cards move the sheet, so it does not jump while searching.
-          if (cards.length > 0) setCardsBottom(layout.y + layout.height);
+          // Only cards and the empty state move the sheet, so it does not jump while searching.
+          if (cards.length > 0 || !search.trim()) setCardsBottom(layout.y + layout.height);
+          setCardsTop(layout.y);
         }}
       >
         <SectionHeader
@@ -191,18 +220,21 @@ export default function TodayScreen() {
           </ScrollView>
         ) : (
           <View style={styles.empty}>
-            <AppText variant="body" muted>
-              {search.trim() ? copy.today.empty.search : copy.today.empty.tasks}
-            </AppText>
-            {!search.trim() ? (
-              <AppButton
-                label={copy.action.addTask}
-                variant="secondary"
-                compact
-                icon="add"
-                onPress={() => router.push('/new-task')}
-              />
-            ) : null}
+            {!search.trim() ? <Luca testID="today-luca" pose="sleep" size={lucaSize} /> : null}
+            <View style={styles.emptyText}>
+              <AppText variant="body" muted>
+                {search.trim() ? copy.today.empty.search : copy.today.empty.tasks}
+              </AppText>
+              {!search.trim() ? (
+                <AppButton
+                  label={copy.action.addTask}
+                  variant="secondary"
+                  compact
+                  icon="add"
+                  onPress={() => router.push('/new-task')}
+                />
+              ) : null}
+            </View>
           </View>
         )}
       </View>
@@ -230,6 +262,16 @@ export default function TodayScreen() {
             />
           }
         >
+          {tour ? <TodayTour ticked={ticked} /> : null}
+          {celebrating ? (
+            <LucaBanner
+              ref={cheer}
+              pose="happy"
+              message={copy.today.celebrate.message}
+              closeLabel={copy.today.celebrate.close}
+              onClose={() => setCelebrating(false)}
+            />
+          ) : null}
           <View style={styles.header}>
             <View style={styles.flex}>
               <View style={styles.greeting}>
@@ -291,7 +333,7 @@ export default function TodayScreen() {
           onSelect={setSelected}
           onExpandedChange={setExpanded}
           onOpen={open}
-          onToggle={(task) => void toggle(task)}
+          onToggle={tick}
         />
       </View>
     </SafeAreaView>
@@ -331,5 +373,6 @@ const styles = StyleSheet.create({
   cardCompact: { minHeight: 80, padding: spacing.sm },
   cardBar: { width: 4, borderRadius: 2 },
   cardBody: { flex: 1, gap: spacing.xs },
-  empty: { gap: spacing.sm },
+  empty: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  emptyText: { flex: 1, gap: spacing.sm },
 });

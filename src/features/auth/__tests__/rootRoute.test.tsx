@@ -1,13 +1,18 @@
-import { act } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, fireEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 
 import AuthLayout from '@/app/(auth)/_layout';
+import WelcomeScreen from '@/app/(auth)/welcome';
 import TabsLayout from '@/app/(tabs)/_layout';
 import * as nativeIntent from '@/app/+native-intent';
 import RootLayout from '@/app/_layout';
 import Index from '@/app/index';
+import OnboardingScreen from '@/app/onboarding';
+import { onboardingKey, tourKey, WELCOME_KEY } from '@/features/onboarding/flags';
+import { copy } from '@/lib/copy';
 
 jest.mock('@/lib/offlineStore', () => ({ onOfflineChange: () => () => {} }));
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -15,6 +20,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 let mockStatus = 'signedOut';
+let mockUser: { uid: string } | null = null;
 let mockRefresh: () => void = () => {};
 jest.mock('@/features/auth/AuthProvider', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories cannot close over imports
@@ -26,14 +32,14 @@ jest.mock('@/features/auth/AuthProvider', () => {
       mockRefresh = refresh;
       return React.createElement(Context.Provider, { value: mockStatus }, children);
     },
-    useAuth: () => ({ status: React.useContext(Context), user: null, profileError: null }),
+    useAuth: () => ({ status: React.useContext(Context), user: mockUser, profileError: null }),
   };
 });
 jest.mock('@/features/projects/ProjectsProvider', () => ({
   ProjectsProvider: ({ children }: { children: unknown }) => children,
 }));
 
-jest.mock('@/features/tasks/taskService', () => ({ listUpcoming: jest.fn(async () => []) }));
+jest.mock('@/features/tasks/taskService', () => ({ listUpcoming: jest.fn(async () => []), createTask: jest.fn() }));
 
 jest.mock('@/components/TabBar', () => ({ TabBar: () => null }));
 
@@ -44,13 +50,22 @@ const routes = {
   index: Index,
   '(auth)/_layout': AuthLayout,
   '(tabs)/_layout': TabsLayout,
+  onboarding: OnboardingScreen,
   'delete-account': () => <Text>Delete screen</Text>,
+  '(auth)/welcome': WelcomeScreen,
   '(auth)/sign-in': () => <Text>Sign-in screen</Text>,
   '(tabs)/today': () => <Text>Today screen</Text>,
 };
 
 // Expo Router copies expo-linking on first use, so the spy must exist before the first render.
 const listen = jest.spyOn(jest.requireMock('expo-linking'), 'addEventListener');
+
+beforeEach(async () => {
+  mockUser = null;
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem(WELCOME_KEY, '1');
+});
+afterEach(() => jest.restoreAllMocks());
 
 async function setStatus(status: string) {
   mockStatus = status;
@@ -112,4 +127,57 @@ it.each([
   });
   expect(await screen.findByText(expected)).toBeTruthy();
   expect(screen.queryByText(/unmatched/i)).toBeNull();
+});
+
+describe('first open and new accounts', () => {
+  it('shows Welcome once, and Skip leads to sign-in', async () => {
+    await AsyncStorage.clear();
+    mockStatus = 'signedOut';
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(await screen.findByLabelText(copy.welcome.label)).toBeTruthy();
+    expect(screen.queryByText('Sign-in screen')).toBeNull();
+    await fireEvent.press(screen.getByText(copy.onboarding.skip));
+    expect(await screen.findByText('Sign-in screen')).toBeTruthy();
+    expect(await AsyncStorage.getItem(WELCOME_KEY)).toBe('1');
+  });
+
+  it('opens onboarding for a new account, and Skip leads to Today with the tour waiting', async () => {
+    mockStatus = 'signedIn';
+    mockUser = { uid: 'new' };
+    await AsyncStorage.setItem(onboardingKey('new'), 'pending');
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(await screen.findByText(copy.onboarding.hello.titleNoName)).toBeTruthy();
+    await fireEvent.press(screen.getByText(copy.onboarding.skip));
+    expect(await screen.findByText('Today screen')).toBeTruthy();
+    expect(await AsyncStorage.getItem(onboardingKey('new'))).toBe('done');
+    expect(await AsyncStorage.getItem(tourKey('new'))).toBe('pending');
+  });
+
+  it('opens onboarding after signing up from the sign-in screen', async () => {
+    mockStatus = 'signedOut';
+    await renderRouter(routes, { initialUrl: '/' });
+    await screen.findByText('Sign-in screen');
+    await AsyncStorage.setItem(onboardingKey('new'), 'pending');
+    mockUser = { uid: 'new' };
+    await setStatus('bootstrapping');
+    await setStatus('signedIn');
+    expect(await screen.findByText(copy.onboarding.hello.titleNoName)).toBeTruthy();
+  });
+
+  it('never shows onboarding to an existing account', async () => {
+    mockStatus = 'signedIn';
+    mockUser = { uid: 'old' };
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(await screen.findByText('Today screen')).toBeTruthy();
+    expect(screen.queryByText(copy.onboarding.hello.titleNoName)).toBeNull();
+  });
+
+  it('opens the app when storage cannot be read', async () => {
+    jest.spyOn(AsyncStorage, 'getItem').mockRejectedValue(new Error('broken'));
+    jest.spyOn(AsyncStorage, 'multiGet').mockRejectedValue(new Error('broken'));
+    mockStatus = 'signedIn';
+    mockUser = { uid: 'new' };
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(await screen.findByText('Today screen')).toBeTruthy();
+  });
 });

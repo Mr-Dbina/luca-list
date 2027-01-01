@@ -10,6 +10,7 @@ import { ToastProvider } from '@/components/overlays';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { BootScreen } from '@/features/auth/components/BootScreen';
 import { useReminders } from '@/features/notifications/useReminders';
+import { OnboardingProvider, useOnboarding } from '@/features/onboarding/OnboardingProvider';
 import { ProjectsProvider } from '@/features/projects/ProjectsProvider';
 import { ThemeProvider, useTheme } from '@/theme';
 
@@ -20,6 +21,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 function RootNavigator() {
   const { colors, scheme, hydrated } = useTheme();
   const { user, status, profileError, retryProfile, signOut } = useAuth();
+  const { ready, onboarding } = useOnboarding();
   useReminders(status, user?.uid);
   const [bootBusy, setBootBusy] = useState(false);
 
@@ -50,7 +52,7 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      {status === 'bootstrapping' ? (
+      {status === 'bootstrapping' || !ready ? (
         <BootScreen
           error={profileError}
           busy={bootBusy}
@@ -70,7 +72,10 @@ function RootNavigator() {
             contentStyle: { backgroundColor: colors.bg },
           }}
         >
-          <Stack.Protected guard={status === 'signedIn'} redirectTo="(auth)">
+          <Stack.Protected
+            guard={status === 'signedIn' && !onboarding}
+            redirectTo={onboarding ? 'onboarding' : '(auth)'}
+          >
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="new-task" options={{ presentation: 'modal' }} />
             <Stack.Screen name="edit-task/[id]" options={{ presentation: 'modal' }} />
@@ -81,7 +86,10 @@ function RootNavigator() {
             <Stack.Screen name="project/[id]" />
             <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
           </Stack.Protected>
-          <Stack.Protected guard={status === 'signedOut'} redirectTo="(tabs)">
+          <Stack.Protected guard={onboarding} redirectTo={status === 'signedIn' ? '(tabs)' : '(auth)'}>
+            <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'signedOut'} redirectTo={onboarding ? 'onboarding' : '(tabs)'}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
           <Stack.Screen name="index" />
@@ -97,11 +105,13 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ThemeProvider>
           <AuthProvider>
-            <ProjectsProvider>
-              <ToastProvider>
-                <RootNavigator />
-              </ToastProvider>
-            </ProjectsProvider>
+            <OnboardingProvider>
+              <ProjectsProvider>
+                <ToastProvider>
+                  <RootNavigator />
+                </ToastProvider>
+              </ProjectsProvider>
+            </OnboardingProvider>
           </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>

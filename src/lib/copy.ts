@@ -62,6 +62,10 @@ const today = {
     tasks: 'No open tasks.',
     search: 'No matches.',
   },
+  celebrate: {
+    message: 'Everything due today is done. Enjoy the rest of your day.',
+    close: 'Close message',
+  },
   loading: 'Loading home',
   errorTitle: "Couldn't load home.",
   errorBody: 'Check your connection and try again.',
@@ -472,6 +476,62 @@ const auth = {
   loading: 'Loading Luca',
 } as const;
 
+const welcome = {
+  label: 'Wake Luca',
+  asleep: 'Tap to wake Luca',
+  dozed: 'He dozed off. Tap again',
+} as const;
+
+const onboarding = {
+  skip: 'Skip',
+  step: 'Step {n} of 4',
+  hello: {
+    title: "Hi {name}, I'm Luca.",
+    titleNoName: "Hi, I'm Luca.",
+    body: "I'll help you get things out of your head and get started.",
+    next: 'Nice to meet you',
+  },
+  capture: {
+    title: 'Get it out of your head',
+    body: 'Drop in every task, big or small. Due date and project can wait.',
+    next: 'Next',
+  },
+  steps: {
+    title: "Big task? I'll break it into steps",
+    body: 'Answer five quick questions and get a short checklist.',
+    next: 'Next',
+    sample: 'Plan the team dinner',
+    items: ['Pick a date and place', 'Send the invites', 'Order the food'],
+  },
+  first: {
+    title: "What's one thing on your mind?",
+    body: 'Add your first task. You can change it later.',
+    field: 'Task',
+    placeholder: 'Plan the week',
+    save: 'Save task',
+  },
+  saved: {
+    title: 'First task saved',
+    body: 'Nice one. Tap my paw.',
+    note: 'Saved to Today',
+    paw: "Shake Luca's paw",
+    next: 'Go to Today',
+  },
+} as const;
+
+const tour = {
+  tips: [
+    'This is Today. Whatever is due shows up here.',
+    'Calendar puts a dot on every day that has a task.',
+    'Projects keep related tasks together.',
+    "You're all set. Try ticking off your first task.",
+  ],
+  ticked: 'Done. That deserves a play bow.',
+  progress: 'Tip {n} of 4',
+  next: 'Next tip',
+  close: 'Close tips',
+} as const;
+
 const validation = validationAll;
 
 const errors = {
@@ -499,6 +559,9 @@ export const copy = {
   project,
   calendar,
   auth,
+  welcome,
+  onboarding,
+  tour,
   validation,
   errors,
   settings,
