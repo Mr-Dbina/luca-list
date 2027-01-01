@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Syncore onboarding demo</title>
+<meta name="claude:search" content="A tappable phone prototype of the Syncore onboarding. Wake Luca the dog, meet him, learn what the app does, add a first task and tour the Today screen. Luca blinks, wags, bounces and offers a paw. Warm cream and caramel look, also known as an animated mascot onboarding or app walkthrough.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FFF9F0,#1C1511);--surface:light-dark(#fff,#261D18);--s2:light-dark(#F8EEDF,#33261F);--line:light-dark(#E8D7C0,#45352B);--line2:light-dark(#8F775E,#806856);--ink:light-dark(#2A1E17,#FFF4E6);--mute:light-dark(#7A6557,#C9B5A1);--acc:light-dark(#A85A24,#F0B66E);--on:light-dark(#fff,#2A1A0E);--soft:light-dark(#F3DDC4,#3E2D21);--deep:light-dark(#8A4719,#F7C88E);--ok:light-dark(#2F7D4F,#7ED9A3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/24px -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0;padding:0}h1{font-size:28px;line-height:34px;font-weight:700;text-wrap:balance}h2{font-size:20px;line-height:26px;font-weight:600}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}[hidden]{display:none!important}
+.small{font-size:14px;line-height:20px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{min-height:100%;display:grid;grid-template-columns:minmax(0,392px) minmax(0,320px);gap:clamp(28px,6vw,88px);justify-content:center;align-items:center;padding:24px 20px}
+#phone{position:relative;height:min(820px,calc(100vh - 48px));min-height:620px;background:var(--bg);border-radius:52px;border:10px solid #2A1E17;overflow:hidden;box-shadow:0 24px 50px #2a1e1733}
+#screen{position:absolute;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none}
+.bar{position:absolute;z-index:9;top:20px;left:20px;right:12px;height:44px;display:flex;align-items:center;gap:5px}
+.bar i{flex:1;height:4px;border-radius:9px;background:var(--line);transition:background .2s}.bar i.on{background:var(--acc)}
+.bar button{min-width:64px;height:44px;font-size:14px;font-weight:600;color:var(--acc)}
+.scene{position:absolute;inset:0;padding:76px 20px 20px;display:flex;flex-direction:column}
+.fade{animation:in .24s cubic-bezier(.2,0,0,1) both}@keyframes in{from{opacity:0;transform:translateY(12px)}}
+.go{width:100%;min-height:50px;border-radius:12px;background:var(--acc);color:var(--on);font-weight:600;font-size:15px}.go:active{background:var(--deep)}.go:disabled{background:var(--s2);color:var(--mute);cursor:default}
+.two{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.foot{margin-top:auto;display:grid;gap:10px;position:relative;z-index:4}
+.txt{display:grid;gap:8px;position:relative;z-index:3}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 4px 12px #2a1e170f}
+.field{width:100%;height:50px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);padding:0 14px;user-select:text;-webkit-user-select:text}
+.field:focus{outline:2px solid var(--acc);outline-offset:-1px}
+/* Luca: flat image layers on a small rig */
+.luca{position:absolute;aspect-ratio:1;pointer-events:none}.luca.tap{pointer-events:auto;cursor:pointer}
+.luca div,.luca img{position:absolute;inset:0;width:100%;height:100%}.luca img{-webkit-user-drag:none}
+.hop{transform-origin:50% 94%}.place{transform-origin:0 0}.rig{transform-origin:50% 48.8%}.L{transform-origin:37.7% 15.6%}.R{transform-origin:62.3% 15.6%}
+.sh{position:absolute;left:16%;right:16%;top:91%;height:5%;background:radial-gradient(closest-side,#2a1e1740,#2a1e1700)}
+.breathe{animation:br 3.4s ease-in-out infinite;transform-origin:50% 94%}@keyframes br{50%{transform:scale(1.012,1.022)}}
+.hint{position:absolute;bottom:44px;left:0;right:0;text-align:center}
+.bub{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;position:relative}
+.steps{list-style:none;display:grid;gap:8px}.steps li{display:flex;gap:12px;align-items:center;min-height:48px;padding:0 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);opacity:.0;transition:opacity .25s,transform .25s;transform:translateY(8px)}.steps li.in{opacity:1;transform:none}
+.box{flex:none;width:24px;height:24px;border-radius:8px;border:2px solid var(--line2);display:grid;place-items:center;color:#0000}.done .box,.box.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:78px;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-top:8px;z-index:5}
+.tabs div{display:grid;justify-items:center;align-content:start;font-size:12px;line-height:16px;color:var(--mute);font-weight:500;border-radius:12px;gap:2px;transition:.2s}.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs .on{color:var(--acc);font-weight:700}.tabs .add span{width:48px;height:48px;border-radius:50%;background:var(--acc);color:var(--on);display:grid;place-items:center;margin-top:-4px}
+.prog{height:8px;border-radius:9px;background:var(--s2);overflow:hidden}.prog b{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.prog.full b{background:var(--ok)}
+.task{display:flex;gap:12px;align-items:center;width:100%;text-align:left;min-height:64px}.done .name{text-decoration:line-through;color:var(--mute)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,392px);padding:16px 16px 28px;gap:22px}}
+@media(max-width:480px){main{padding:0 0 24px;gap:18px;justify-content:stretch;grid-template-columns:minmax(0,1fr)}#phone{height:100vh;height:100svh;border:0;border-radius:0;box-shadow:none}aside{padding:0 20px}}
+</style>
+<main><section id="phone" aria-label="Syncore phone demo"><div id="screen"></div></section>
+<style>
+aside{display:grid;gap:18px}#jump{display:grid;gap:2px}#jump button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;min-height:44px;padding:0 12px;border-radius:12px;font-weight:600}#jump button:hover{background:light-dark(#ffffff80,#ffffff12)}#jump [aria-current=step]{background:var(--bg)}#jump small{font-size:13px;font-weight:400;color:light-dark(#6B4A33,#C9B5A1)}
+aside .small{color:light-dark(#6B4A33,#C9B5A1)}
+</style>
+<aside><h1>Syncore onboarding</h1><p>Tap through it like a new user. Tap Luca too: he reacts.</p><nav id="jump" aria-label="Jump to a step"></nav><p class="small">Prototype with sample content. Nothing you type is saved or sent.</p></aside></main>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// pose = body art + where the shared head sits (x, y, turn, scale on a 1024 canvas)
+const POSES={
+ sit:{b:'sit-body',t:'sit-tail',tp:[676,906],h:[512,300,0,1]},
+ tilt:{b:'sit-body',t:'sit-tail',tp:[676,906],h:[540,302,13,1],m:'closed',ears:[6,-5]},
+ paw:{b:'paw-body',t:'sit-tail',tp:[676,906],h:[512,300,0,1],p:'paw-paw',pp:[452,610]},
+ rub:{b:'paw-body',t:'sit-tail',tp:[676,906],h:[486,346,-15,1],e:'closed',m:'closed',ears:[5,0],p:'rub-paw',pp:[458,730]},
+ happy:{b:'stand-body',t:'stand-tail',tp:[650,700],h:[512,296,-5,1],e:'happy',ears:[5,-7]},
+ stand:{b:'stand-body',t:'stand-tail',tp:[650,700],h:[512,300,0,1]},
+ pencil:{b:'stand-body',t:'stand-tail',tp:[650,700],h:[512,300,6,1],m:'pencil'},
+ sleep:{b:'sleep-body',t:'sleep-tail',tp:[896,820],h:[330,758,-10,.82],e:'closed',m:'closed',front:1,still:1},
+ bow:{b:'bow-body',t:'bow-tail',tp:[806,480],h:[334,672,-4,.82],ears:[4,-6]},
+ sniff:{b:'sniff-body',t:'sniff-tail',tp:[836,560],h:[334,742,5,.82],m:'closed'},
+ peek:{b:'peek-body',h:[512,534,0,1],noSh:1}};
+const pc=v=>v/10.24+'%',img=(n,c='',s='')=>`<img alt="" class="${c}" style="${s}" src="luca/${n}.webp" draggable="false">`;
+class Luca{
+ constructor(host,pose,style){this.el=document.createElement('div');this.el.className='luca';this.el.style.cssText=style;this.el.setAttribute('role','img');this.el.setAttribute('aria-label','Luca the dog');host.append(this.el);this.timers=[];this.pose(pose,0);this.idle()}
+ pose(n,ms=140){const p=this.p=POSES[n],[x,y,r,k]=p.h,e=p.ears||[0,0],old=this.hop;
+  const tail=p.t?`<div class="tail" style="transform-origin:${pc(p.tp[0])} ${pc(p.tp[1])}">${img(p.t)}</div>`:'',body=img(p.b);
+  const d=document.createElement('div');d.className='hop';
+  d.innerHTML=`${p.noSh?'':'<span class="sh"></span>'}<div class="${p.still?'breathe':''}">${p.front?body+tail:tail+body}
+   ${n=='paw'?`<div class="paw" style="transform-origin:${pc(p.pp[0])} ${pc(p.pp[1])}">${img(p.p)}</div>`:''}
+   <div class="place" style="transform:translate(${pc(x)},${pc(y)}) rotate(${r}deg) scale(${k}) translate(-50%,-29.3%)"><div class="rig">${img('head-ruff')}<div class="L" style="rotate:${e[0]}deg">${img('earL')}</div><div class="R" style="rotate:${e[1]}deg">${img('earR')}</div>${img('head-head')}${img('eyes-'+(p.e||'open'),'eyes')}${img('eyes-closed','lid','opacity:0')}${img('mouth-'+(p.m||'open'),'mouth')}</div></div>
+   ${n=='rub'?`<div class="paw" style="transform-origin:${pc(p.pp[0])} ${pc(p.pp[1])}">${img(p.p)}</div>`:''}</div>`;
+  this.el.append(d);this.hop=d;
+  if(old){if(ms&&!calm){d.animate([{opacity:0,transform:'scale(.97,.94)'},{opacity:1,transform:'scale(1.01,1.02)',offset:.6},{opacity:1,transform:'none'}],{duration:ms*1.8,easing:'ease-out'});old.animate([{opacity:1},{opacity:0}],{duration:ms,fill:'forwards'}).onfinish=()=>old.remove()}else old.remove()}}
+ a(s,f,o){const e=$(s,this.hop);if(e&&!calm)return e.animate(f,o)}
+ blink(){if(this.p.e)return;const l=$('.lid',this.hop),e=$('.eyes',this.hop);l.style.opacity=1;e.style.opacity=0;setTimeout(()=>{l.style.opacity=0;e.style.opacity=1},130)}
+ wag(n=4,d=10){this.a('.tail',[{transform:'rotate(0)'},{transform:`rotate(${-d}deg)`,offset:.25},{transform:`rotate(${d*.7}deg)`,offset:.75},{transform:'rotate(0)'}],{duration:210,iterations:n,easing:'ease-in-out'})}
+ ears(){this.a('.L',[{transform:'rotate(0)'},{transform:'rotate(9deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0)'}],{duration:380});this.a('.R',[{transform:'rotate(0)'},{transform:'rotate(-9deg)'},{transform:'rotate(2deg)'},{transform:'rotate(0)'}],{duration:380})}
+ nod(r=7){this.a('.rig',[{transform:'rotate(0)'},{transform:`rotate(${r}deg)`,offset:.35},{transform:`rotate(${r}deg)`,offset:.7},{transform:'rotate(0)'}],{duration:900,easing:'ease-in-out'})}
+ bounce(n=2){if(calm)return;this.hop.animate([{transform:'scale(1.03,.95)'},{transform:'translateY(-9%) scale(.985,1.03)',offset:.45},{transform:'scale(1.03,.95)',offset:.9},{transform:'none'}],{duration:400,iterations:n,easing:'ease-in-out'});this.ears();this.wag(n*2,13)}
+ shake(){this.a('.paw',[{transform:'rotate(0)'},{transform:'rotate(12deg)'},{transform:'rotate(-6deg)'},{transform:'rotate(8deg)'},{transform:'rotate(0)'}],{duration:620,easing:'ease-in-out'})}
+ rubbing(){this.a('.paw',[{transform:'none'},{transform:'translate(-1.5%,2.5%) rotate(-3deg)'},{transform:'none'}],{duration:420,iterations:4,easing:'ease-in-out'});this.a('.rig',[{transform:'none'},{transform:'rotate(-2.5deg)'},{transform:'none'}],{duration:420,iterations:4,easing:'ease-in-out'})}
+ react(){const k=[()=>this.bounce(1),()=>{this.nod(9);this.wag(5)},()=>{this.ears();this.wag(6)}];this.i=(this.i||0)+1;k[this.i%3]();this.blink()}
+ idle(){if(calm)return;const go=()=>{if(!this.el.isConnected)return;if(!this.p.still){this.blink();const r=Math.random();r<.4?this.wag(3):r<.6?this.ears():0}setTimeout(go,2200+Math.random()*2200)};setTimeout(go,1500)}
+}
+// ---- the flow
+const S=$('#screen');let at=0,run=0,name='',task='',L;
+const wait=ms=>new Promise(r=>setTimeout(r,calm?Math.min(ms,500):ms));
+const NAMES=[['Wake up','sleep, rub, happy, tilt'],['Create account','sit'],['Hello','paw, blink'],['Capture tasks','pencil'],['AI checklist','sniff, happy'],['First task','peek, paw'],['Today','sit, bow']];
+const bar=n=>`<div class="bar" aria-label="Step ${n} of 4">${[1,2,3,4].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}<button id="skip">Skip</button></div>`;
+const tapable=(l,f)=>{l.el.classList.add('tap');l.el.onclick=f||(()=>l.react())};
+const who=()=>name||'Nick',job=()=>task||'Plan the week';
+const scenes=[
+async id=>{ // asleep, two taps to wake
+ S.innerHTML='<div class="scene" id="wake" role="button" tabindex="0" aria-label="Wake Luca"><p class="hint small" id="hint" aria-live="polite">Tap to wake Luca</p></div>';
+ const w=$('#wake'),big='left:4%;width:92%;top:17%',up='left:13%;width:74%;top:26%';L=new Luca(w,'sleep',big);let n=0,busy=0;
+ const poke=async()=>{if(busy)return;busy=1;n++;$('#hint').textContent='';L.el.style.cssText=up;L.pose('rub');L.rubbing();await wait(1750);if(id!=run)return;
+  if(n==1){L.el.style.cssText=big;L.pose('sleep',200);$('#hint').textContent='He dozed off. Tap again';busy=0;return}
+  L.pose('happy');L.bounce(3);await wait(1350);if(id!=run)return;
+  if(!calm)await L.el.animate([{transform:'none'},{transform:'translateX(12%)',offset:.25},{transform:'translateX(-150%)'}],{duration:480,easing:'ease-in',fill:'forwards'}).finished;
+  if(id!=run)return;L.el.remove();const P=new Luca(w,'tilt','left:-38%;width:82%;top:22%');
+  if(!calm)P.el.animate([{transform:'translateX(-70%)'},{transform:'translateX(5%)',offset:.7},{transform:'none'}],{duration:420,easing:'ease-out'});
+  await wait(650);P.blink();P.ears();await wait(950);if(id!=run)return;
+  if(!calm)await P.el.animate([{transform:'none'},{transform:'translateX(-80%)'}],{duration:260,easing:'ease-in',fill:'forwards'}).finished;
+  if(id==run)show(1)};
+ w.onclick=poke;w.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();poke()}}},
+async()=>{ // sample of the existing Create account screen
+ S.innerHTML=`<div class="scene fade"><div style="position:relative;height:44%" id="dog"></div><div class="txt"><h1>Create your account</h1><p class="small">One account for your tasks and checklists.</p><label for="nm" style="font-weight:600;font-size:14px;margin-top:8px">Display name</label><input class="field" id="nm" maxlength="80" autocomplete="off" placeholder="Nick" value="${esc(name)}"><p class="small">Email and password are left out of this demo.</p></div><div class="foot"><button class="go" id="next">Create account</button></div></div>`;
+ L=new Luca($('#dog'),'sit','height:100%;left:50%;translate:-50%');tapable(L);let k=0;
+ $('#nm').oninput=e=>{name=e.target.value.trim();k++;k%3==1?L.ears():k%3==2?L.nod(k%2?6:-6):L.wag(3)};
+ $('#nm').onkeydown=e=>{if(e.key=='Enter')show(2)};$('#next').onclick=()=>show(2)},
+async id=>{
+ S.innerHTML=bar(1)+`<div class="scene fade"><div class="bub" style="margin-top:14px"><h1>Hi ${esc(who())}, I'm Luca!</h1><p class="small" style="margin-top:6px">I'll help you get things out of your head and get started.</p></div><div id="dog" style="position:relative;flex:1;margin:8px 0"></div><div class="foot"><button class="go" id="next">Nice to meet you</button></div></div>`;
+ L=new Luca($('#dog'),'paw','height:min(100%,360px);bottom:0;left:50%;translate:-50%');tapable(L,()=>{L.p.p?L.shake():L.react()});$('#next').onclick=()=>show(3);
+ await wait(350);if(id!=run)return;L.shake();L.wag(6);await wait(1700);if(id!=run)return;L.pose('sit');L.wag(4);await wait(700);if(id==run)L.blink()},
+async id=>{
+ S.innerHTML=bar(2)+`<div class="scene"><div class="txt fade" style="margin-top:auto;padding-bottom:26px"><h1>Get it out of your head</h1><p>Drop in every task, big or small. Due date and project can wait.</p></div><div class="foot fade" style="margin-top:0"><button class="go" id="next">Next</button></div></div>`;
+ L=new Luca(S,'pencil','right:-13%;width:96%;top:9%');tapable(L);$('#next').onclick=()=>show(4);
+ if(!calm)L.el.animate([{transform:'translateX(110%) rotate(6deg)'},{transform:'translateX(-4%) rotate(-3deg)',offset:.7},{transform:'none'}],{duration:480,easing:'ease-out'});await wait(520);if(id==run){L.nod(-7);L.wag(6)}},
+async id=>{
+ const T=['Pick a date and place','Send the invites','Order the food'];
+ S.innerHTML=bar(3)+`<div class="scene"><div class="txt fade"><h1>Big task? I'll break it into steps</h1><p>Answer five quick questions and get a short checklist.</p></div><p class="fade" style="font-weight:600;margin:20px 0 8px">Plan the team dinner</p><ul class="steps">${T.map(t=>`<li><span class="box"></span>${t}</li>`).join('')}</ul><div class="foot"><button class="go" id="next">Next</button></div></div>`;
+ $('#next').onclick=()=>show(5);L=new Luca(S,'sniff',S.clientHeight<720?'width:60%;left:20%;bottom:70px':'width:78%;left:11%;bottom:76px');tapable(L);
+ const li=S.querySelectorAll('.steps li');
+ if(!calm){L.el.animate([{transform:'translateX(95%)'},{transform:'translateX(0)'}],{duration:1500,easing:'ease-out'});L.hop.animate([{transform:'none'},{transform:'translateY(-1.6%) rotate(-.8deg)'},{transform:'none'}],{duration:250,iterations:6});L.wag(8)}
+ for(const x of li){await wait(480);if(id!=run)return;x.classList.add('in');L.nod(3)}
+ await wait(500);if(id!=run)return;L.el.style.cssText=S.clientHeight<720?'width:52%;left:24%;bottom:70px':'width:64%;left:18%;bottom:76px';L.pose('happy');L.bounce(2);await wait(1500);if(id==run)L.pose('stand')},
+async id=>{
+ S.innerHTML=bar(4)+`<div class="scene"><div class="txt fade"><h1 id="tt">What's one thing on your mind?</h1><p id="ts">Add your first task. You can change it later.</p></div><div id="den" style="position:relative;flex:1;min-height:250px;margin-top:4px"></div><div class="card" id="tc" style="position:relative;z-index:2;margin-top:0"><label for="tk" style="font-weight:600;font-size:14px">Task</label><input class="field" id="tk" maxlength="120" autocomplete="off" placeholder="Plan the week" value="${esc(task)}" style="margin-top:6px"></div><div class="foot" style="padding-top:16px"><button class="go" id="next">Save task</button></div></div>`;
+ const den=$('#den'),card=$('#tc');L=new Luca(den,'peek','width:88%;left:6%;bottom:0');
+ // line his chin up with the real card's top edge (y=754 of 1024 in the art)
+ const w=()=>L.el.offsetWidth;L.el.style.bottom=-(270/1024*w())+'px';
+ const pw=document.createElement('img');pw.alt='';pw.src='luca/peek-paw.webp';pw.style.cssText=`position:absolute;pointer-events:none;width:${w()}px;left:50%;translate:-50%;top:${-754/1024*w()}px`;card.append(pw);
+ tapable(L);if(!calm){L.el.animate([{transform:'translateY(62%)'},{transform:'translateY(-3%)',offset:.75},{transform:'none'}],{duration:460,easing:'ease-out'});pw.animate([{opacity:0,transform:'translateY(14px)'},{opacity:0,transform:'translateY(14px)',offset:.65},{opacity:1,transform:'none'}],{duration:560})}
+ let k=0;$('#tk').oninput=e=>{task=e.target.value.trim();++k%2?L.ears():L.nod(k%4?5:-5)};
+ let saved=0;const save=async()=>{if(saved)return show(6);saved=1;task=job();
+  card.innerHTML=`<div class="task"><span class="box">✓</span><span><b style="color:var(--ink);font-weight:600">${esc(task)}</b><br><span class="small">Saved to Today</span></span></div>`;
+  $('#tt').textContent='First task saved';$('#ts').textContent='Nice one. Tap my paw!';$('#next').textContent='Go to Today';
+  L.el.style.cssText='width:78%;left:11%;bottom:-2%';L.pose('paw');tapable(L,()=>{L.shake();L.bounce(1)});L.wag(8);await wait(300);if(id==run)L.shake()};
+ $('#next').onclick=save;$('#tk').onkeydown=e=>{if(e.key=='Enter')save()}},
+async id=>{
+ const I={Today:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',Calendar:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>',Add:'<path d="M12 5v14M5 12h14"/>',Projects:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',Settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/>'};
+ const tips=[['Today','This is Today. Whatever is due shows up here.'],['Calendar','Calendar puts a dot on every day that has a task.'],['Projects','Projects keep related tasks together.'],['Today',"You're all set. Try ticking off your first task."]];
+ const h=new Date().getHours(),d=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+ S.innerHTML=`<div class="scene fade" style="padding-top:44px;gap:16px"><div><h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}, ${esc(who())}</h1><p class="small">${d}</p></div>
+ <div style="background:var(--soft);border-radius:16px;position:relative;padding:14px 14px 14px 37%;min-height:138px;display:grid;align-items:center" id="ban"><div class="bub" style="padding:12px 14px"><p style="font-size:14px;line-height:20px" id="tip" aria-live="polite"></p><button id="tn" style="color:var(--acc);font-weight:600;font-size:14px;min-height:44px;margin:0 0 -12px;padding:0">Next tip</button></div></div>
+ <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b style="font-weight:600">Today's progress</b><span class="small" id="cnt">0 of 1 complete</span></div><div class="prog" id="pg"><b></b></div></div>
+ <button class="card task" id="t1" role="checkbox" aria-checked="false"><span class="box">✓</span><span class="name" style="font-weight:600">${esc(job())}</span></button>
+ <button class="go two" id="again" hidden>Replay from the start</button></div>
+ <div class="tabs" aria-hidden="true">${Object.entries(I).map(([n,p])=>`<div data-t="${n}" class="${n=='Add'?'add':''}">${n=='Add'?`<span><svg viewBox="0 0 24 24">${p}</svg></span>`:`<svg viewBox="0 0 24 24">${p}</svg>${n}`}</div>`).join('')}</div>`;
+ L=new Luca($('#ban'),'sit','width:42%;left:-2%;bottom:0');tapable(L);let i=0;
+ const tip=()=>{$('#tip').textContent=tips[i][1];S.querySelectorAll('.tabs div').forEach(e=>e.classList.toggle('on',e.dataset.t==tips[i][0]));if(i==3)$('#tn').hidden=true;L.nod(i%2?6:-6);L.wag(3)};tip();
+ $('#tn').onclick=()=>{i=Math.min(3,i+1);tip()};
+ $('#t1').onclick=async e=>{const b=e.currentTarget,on=!b.classList.contains('done');b.classList.toggle('done',on);b.setAttribute('aria-checked',on);$('#pg b').style.width=on?'100%':0;$('#pg').classList.toggle('full',on);$('#cnt').textContent=on?'1 of 1 complete':'0 of 1 complete';
+  if(on){i=3;tip();$('#tip').textContent='Done! That deserves a play bow.';$('#again').hidden=false;L.el.style.width='43%';L.el.style.left='-3%';L.pose('bow');L.wag(12,14);L.ears()}else{L.el.style.width='42%';L.el.style.left='-2%';L.pose('sit');tip()}};
+ $('#again').onclick=()=>show(0)}
+];
+function show(n){at=n;run++;scenes[n](run);const s=$('#skip');if(s)s.onclick=()=>show(6);
+ document.querySelectorAll('#jump button').forEach((b,i)=>i==n?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'))}
+$('#jump').innerHTML=NAMES.map(([a,b])=>`<button><span>${a}</span><small>${b}</small></button>`).join('');
+document.querySelectorAll('#jump button').forEach((b,i)=>b.onclick=()=>show(i));
+// fetch every layer before he is first needed, so no pose pops in half drawn
+[...new Set(Object.values(POSES).flatMap(p=>[p.b,p.t,p.p]).concat('head-ruff','head-head','earL','earR','eyes-open','eyes-happy','eyes-closed','mouth-open','mouth-closed','mouth-pencil','peek-paw'))].filter(Boolean).forEach(n=>{const i=new Image;i.src=`luca/${n}.webp`;(self.keep??=[]).push(i)});
+const boot=d=>{name=d.name||'';task=d.task||'';show(d.at||0)};
+self.claude?.hot?.snapshot?.(()=>({at,name,task}));
+self.claude?.hot?.ready?self.claude.hot.ready(boot):boot(self.claude?.hot?.data??{});
+}
+</script></body></html>

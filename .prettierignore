@@ -5,3 +5,5 @@ dist/
 coverage/
 *.log
 .DS_Store
+# Generated with the artwork.
+src/components/luca/lucaRig.ts
