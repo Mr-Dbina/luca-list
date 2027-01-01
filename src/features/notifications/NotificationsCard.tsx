@@ -2,15 +2,27 @@ import { requestExactAlarmPermissionsAsync } from 'expo-notifications';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, StyleSheet, Switch, View } from 'react-native';
 
-import { AppButton, AppText, Card } from '@/components/ui';
+import { TimePickerSheet } from '@/components/PickerSheets';
+import { AppButton, AppText, Card, SegmentedControl } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { listUpcoming } from '@/features/tasks/taskService';
-import { copy } from '@/lib/copy';
+import { copy, fmt } from '@/lib/copy';
+import { formatDueTime } from '@/lib/dates';
 import { spacing, useTheme } from '@/theme';
 
-import { getReminderStatus, sendTestReminder, setRemindersEnabled, type ReminderStatus } from './reminders';
+import {
+  getReminderStatus,
+  LEADS,
+  sendTestReminder,
+  setCheckIn,
+  setReminderLead,
+  setRemindersEnabled,
+  type ReminderStatus,
+} from './reminders';
 
 const text = copy.settings.notifications;
+const LEAD_OPTIONS = LEADS.map((value) => ({ value: String(value), label: text.leadOptions[value] }));
+const FIRST_CHECK_IN = '08:00';
 
 export function NotificationsCard() {
   const { colors } = useTheme();
@@ -18,6 +30,7 @@ export function NotificationsCard() {
   const [status, setStatus] = useState<ReminderStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   const refresh = useCallback(
     () =>
@@ -97,6 +110,56 @@ export function NotificationsCard() {
               })
             }
           />
+        </>
+      ) : null}
+      {on ? (
+        <>
+          <SegmentedControl
+            label={text.lead}
+            options={LEAD_OPTIONS}
+            value={String(status.lead)}
+            onChange={(next) => {
+              const lead = LEADS.find((value) => String(value) === next);
+              if (user && lead !== undefined) void run(() => setReminderLead(lead, () => listUpcoming(user.uid)));
+            }}
+          />
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <AppText variant="label">{text.checkIn}</AppText>
+              <AppText variant="bodySmall" muted accessibilityLiveRegion="polite">
+                {status.checkIn ? fmt(text.checkInOn, { time: formatDueTime(status.checkIn) }) : text.checkInOff}
+              </AppText>
+            </View>
+            <Switch
+              accessibilityLabel={text.checkIn}
+              value={status.checkIn !== null}
+              disabled={busy}
+              onValueChange={(next) => void run(() => setCheckIn(next ? FIRST_CHECK_IN : null))}
+              trackColor={{ true: colors.accent, false: colors.borderStrong }}
+              thumbColor={colors.surface}
+            />
+          </View>
+          {status.checkIn ? (
+            <AppButton
+              label={text.checkInTime}
+              variant="secondary"
+              icon="time-outline"
+              disabled={busy}
+              onPress={() => setPicking(true)}
+            />
+          ) : null}
+          {picking ? (
+            <TimePickerSheet
+              visible
+              title={text.checkIn}
+              value={status.checkIn}
+              onCancel={() => setPicking(false)}
+              onConfirm={(time) => {
+                setPicking(false);
+                void run(() => setCheckIn(time));
+              }}
+            />
+          ) : null}
         </>
       ) : null}
       {on ? (

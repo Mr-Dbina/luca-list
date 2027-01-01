@@ -12,7 +12,7 @@ jest.mock('react-native-reanimated', () => ({
 require('react-native-gesture-handler/jestSetup');
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { HIGH: 6 },
-  SchedulableTriggerInputTypes: { DATE: 'date' },
+  SchedulableTriggerInputTypes: { DATE: 'date', DAILY: 'daily' },
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
   getPermissionsAsync: jest.fn(async () => ({ status: 'granted', granted: true })),

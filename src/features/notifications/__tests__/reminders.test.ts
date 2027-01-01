@@ -3,10 +3,13 @@ import * as Notifications from 'expo-notifications';
 
 import {
   cancelReminder,
+  CHECK_IN_KEY,
   clearReminders,
   reminderDate,
   REMINDERS_KEY,
   restoreReminders,
+  setCheckIn,
+  setReminderLead,
   setRemindersEnabled,
   syncReminder,
   type ReminderTask,
@@ -113,4 +116,37 @@ it('stays silent while turned off and rebuilds when turned on', async () => {
   await setRemindersEnabled(true, async () => [task()]);
   await clearReminders();
   expect(schedule).toHaveBeenCalledTimes(1);
+});
+
+it('reminds early when asked, or on time when it is too late for that', () => {
+  const now = new Date(2026, 11, 23, 9, 30);
+  const at = (dueTime: string) => reminderDate(task({ dueDate: '2026-12-23', dueTime }), now, 60);
+  expect(at('11:00')).toEqual(new Date(2026, 11, 23, 10, 0));
+  expect(at('10:00')).toEqual(new Date(2026, 11, 23, 10, 0));
+  expect(at('09:30')).toBeNull();
+});
+
+it('reschedules every task when the lead time changes', async () => {
+  await setReminderLead(10, async () => [task()]);
+  expect(schedule).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      content: expect.objectContaining({ body: 'Due in 10 minutes' }),
+      trigger: expect.objectContaining({ date: new Date(2099, 0, 2, 9, 20) }),
+    }),
+  );
+});
+
+it('keeps the daily check-in through a restore, and stops it when turned off', async () => {
+  await setCheckIn('07:05');
+  const daily = expect.objectContaining({
+    identifier: 'luca-check-in',
+    trigger: { type: 'daily', hour: 7, minute: 5, channelId: 'task-reminders' },
+  });
+  expect(schedule).toHaveBeenLastCalledWith(daily);
+  schedule.mockClear();
+  await restoreReminders(async () => []);
+  expect(schedule).toHaveBeenCalledWith(daily);
+  await setCheckIn(null);
+  expect(cancel).toHaveBeenLastCalledWith('luca-check-in');
+  expect(await AsyncStorage.getItem(CHECK_IN_KEY)).toBeNull();
 });
