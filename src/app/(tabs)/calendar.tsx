@@ -201,6 +201,8 @@ export default function CalendarScreen() {
             </AppText>
             {!fresh ? null : agenda.timed.length + agenda.anytime.length === 0 ? (
               <EmptyState
+                pose="bow"
+                size={120}
                 title={copy.calendar.emptyTitle}
                 body={fmt(copy.calendar.emptyBody, { date: formatDueDate(selected) })}
                 actionLabel={copy.calendar.emptyCta}

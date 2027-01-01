@@ -62,6 +62,8 @@ export default function ProjectsScreen() {
   } else if (projects.length === 0) {
     body = (
       <EmptyState
+        pose="toys"
+        size={180}
         title={copy.projects.emptyTitle}
         body={copy.projects.emptyBody}
         actionLabel={copy.projects.new}

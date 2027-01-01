@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -18,6 +19,9 @@ import {
 import { copy } from '@/lib/copy';
 import { radius, spacing, textStyles, useTheme, type TextVariant } from '@/theme';
 import type { TaskPriority, TaskStatus } from '@/types/domain';
+
+import { Luca } from './luca/Luca';
+import type { LucaPose } from './luca/lucaRig';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -467,13 +471,22 @@ export function DogMark({ size = 48, label }: { size?: 24 | 48 | 72 | 96 | 120; 
   );
 }
 
+// On short phones Luca shrinks first, so the text and buttons stay on screen.
+function useLucaSize(size: number): number {
+  return Math.min(size, Math.round(useWindowDimensions().height * 0.22));
+}
+
 // CMP-15
 export function EmptyState({
+  pose = 'sit',
+  size = 140,
   title,
   body,
   actionLabel,
   onAction,
 }: {
+  pose?: LucaPose;
+  size?: number;
   title: string;
   body: string;
   actionLabel?: string;
@@ -481,7 +494,7 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.centerBlock}>
-      <DogMark size={96} label={copy.app.dogLabel} />
+      <Luca pose={pose} size={useLucaSize(size)} accessibilityLabel={copy.app.dogLabel} />
       <AppText variant="h2" style={styles.centerText}>
         {title}
       </AppText>
@@ -512,12 +525,13 @@ export function ErrorState({
   const { colors } = useTheme();
   return (
     <View style={styles.centerBlock}>
-      <View style={[styles.errorIcon, { backgroundColor: colors.dangerSoft }]}>
-        <Ionicons name="alert-circle" size={36} color={colors.dangerInk} />
+      <Luca pose="wait" size={useLucaSize(140)} />
+      <View style={styles.errorTitle}>
+        <Ionicons name="alert-circle" size={24} color={colors.dangerInk} />
+        <AppText variant="h2" accessibilityLiveRegion="polite" style={[styles.centerText, styles.shrink]}>
+          {title}
+        </AppText>
       </View>
-      <AppText variant="h2" accessibilityLiveRegion="polite" style={styles.centerText}>
-        {title}
-      </AppText>
       {body ? (
         <AppText variant="bodySmall" muted style={styles.centerText}>
           {body}
@@ -721,7 +735,8 @@ const styles = StyleSheet.create({
   centerBlock: { alignItems: 'center', padding: spacing.xxl, gap: spacing.md },
   centerText: { textAlign: 'center' },
   stateAction: { alignSelf: 'stretch' },
-  errorIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  errorTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shrink: { flexShrink: 1 },
   segTrack: { flexDirection: 'row', borderRadius: radius.md, padding: spacing.xs, gap: spacing.xs },
   segment: { flex: 1, minHeight: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

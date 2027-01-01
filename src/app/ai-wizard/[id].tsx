@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Luca, type LucaPose } from '@/components';
 import { ConfirmDialog, useToast } from '@/components/overlays';
 import { AppButton, AppText, ErrorState, IconButton, Skeleton, SkeletonBlock, TextField } from '@/components/ui';
 import { generateBreakdown, generateQuestions, type AiAnswer, type AiQuestion } from '@/features/ai/aiService';
@@ -247,7 +248,9 @@ export default function AiWizardScreen() {
   );
 
   let body;
+  let lucaPose: LucaPose | null = null;
   if (phase === 'loadingQuestions') {
+    lucaPose = 'tilt';
     body = (
       <Skeleton label={copy.ai.wizard.loadingQuestions}>
         <AppText variant="body" muted>
@@ -261,6 +264,7 @@ export default function AiWizardScreen() {
     );
   } else if (phase === 'loadingBreakdown' || phase === 'saving') {
     const label = phase === 'saving' ? copy.ai.wizard.saving : copy.ai.wizard.loadingBreakdown;
+    lucaPose = 'sniff';
     body = (
       <Skeleton label={label}>
         <AppText variant="h3">{label}</AppText>
@@ -390,6 +394,11 @@ export default function AiWizardScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         {header}
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {lucaPose ? (
+            <View style={styles.luca}>
+              <Luca pose={lucaPose} size={lucaPose === 'tilt' ? 140 : 160} />
+            </View>
+          ) : null}
           {body}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -412,6 +421,7 @@ export default function AiWizardScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  luca: { alignItems: 'center' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
