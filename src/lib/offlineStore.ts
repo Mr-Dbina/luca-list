@@ -88,6 +88,16 @@ export function onOfflineChange(watcher: () => void): () => void {
   };
 }
 
+const taskWatchers = new Set<() => void>();
+
+// Fires after any task is saved on this phone, whether the change was made here or on another device.
+export function onTasksSaved(watcher: () => void): () => void {
+  taskWatchers.add(watcher);
+  return () => {
+    taskWatchers.delete(watcher);
+  };
+}
+
 function notify() {
   [...watchers].forEach((watcher) => watcher());
 }
@@ -121,6 +131,7 @@ async function commit(store: Store, changes: Map<string, Entry | null>): Promise
     if (entry) store.entries.set(key, entry);
     else store.entries.delete(key);
   });
+  if ([...changes.keys()].some((key) => key.startsWith('tasks/'))) taskWatchers.forEach((watcher) => watcher());
 }
 
 async function hydrate(store: Store): Promise<void> {

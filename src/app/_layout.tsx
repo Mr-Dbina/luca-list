@@ -12,6 +12,7 @@ import { BootScreen } from '@/features/auth/components/BootScreen';
 import { useReminders } from '@/features/notifications/useReminders';
 import { OnboardingProvider, useOnboarding } from '@/features/onboarding/OnboardingProvider';
 import { ProjectsProvider } from '@/features/projects/ProjectsProvider';
+import { useTaskWidget } from '@/features/widget/useTaskWidget';
 import { ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -23,6 +24,7 @@ function RootNavigator() {
   const { user, status, profileError, retryProfile, signOut } = useAuth();
   const { ready, onboarding } = useOnboarding();
   useReminders(status, user?.uid);
+  useTaskWidget(status, user?.uid, ready && status === 'signedIn' && !onboarding);
   const [bootBusy, setBootBusy] = useState(false);
 
   useEffect(() => {

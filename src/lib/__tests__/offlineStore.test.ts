@@ -15,7 +15,7 @@ import {
 } from '@/features/tasks/taskService';
 import type { Task } from '@/types/domain';
 
-import { closeOfflineStore, discardOfflineData, onOfflineChange } from '../offlineStore';
+import { closeOfflineStore, discardOfflineData, onOfflineChange, onTasksSaved } from '../offlineStore';
 import { emitAll, firestore, goOffline, goOnline, resetServer, server, settled } from '../testing/fakeFirestore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -124,6 +124,18 @@ it('keeps fields changed on another device and tells the screens', async () => {
   expect(watcher).toHaveBeenCalled();
   expect(await load()).toMatchObject({ notes: 'From the tablet', status: 'done' });
   expect(server.get(`${TASKS}/t1`)).toMatchObject({ notes: 'From the tablet', status: 'done' });
+  stop();
+});
+
+it('tells the widget about task changes made here, and only those', async () => {
+  const task = await load();
+  const watcher = jest.fn();
+  const stop = onTasksSaved(watcher);
+  goOffline();
+  await createProject(UID, 'Home');
+  expect(watcher).not.toHaveBeenCalled();
+  await updateTask(UID, { ...task, title: 'Edited' });
+  expect(watcher).toHaveBeenCalledTimes(1);
   stop();
 });
 

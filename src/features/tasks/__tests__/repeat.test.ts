@@ -50,6 +50,15 @@ beforeEach(() => {
   mockSaved = { repeat: 'quarterly' };
 });
 
+it('saves a repeat without a due date, and dates the next task from the finish day', async () => {
+  await createTask('alice', { title: 'Bins', repeat: 'weekly' });
+  expect(mockWrite.mock.lastCall?.[0]).toMatchObject([{ data: { dueDate: null, repeat: 'weekly' } }]);
+  await updateTask('alice', task({ dueDate: null, dueTime: null }));
+  expect(mockWrite.mock.lastCall?.[0]).toMatchObject([{ data: { dueDate: null, repeat: 'quarterly' } }]);
+  const { created } = await toggleAllSubtasks('alice', task({ dueDate: null, dueTime: null, repeat: 'weekly' }), NOW);
+  expect(created).toMatchObject({ dueDate: '2026-12-07', dueTime: null, repeat: 'weekly' });
+});
+
 it('clamps month ends, including leap years', () => {
   expect(addMonths('2026-11-30', 3)).toBe('2027-02-28');
   expect(addMonths('2027-11-30', 3)).toBe('2028-02-29');

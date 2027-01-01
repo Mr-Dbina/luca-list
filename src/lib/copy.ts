@@ -185,7 +185,11 @@ const picker = {
   confirm: 'Confirm',
   hour: 'Hour',
   minute: 'Minute',
-  period: 'AM/PM',
+  am: 'AM',
+  pm: 'PM',
+  ok: 'OK',
+  hourHint: 'Use 1 to 12',
+  minuteHint: 'Use 00 to 59',
 } as const;
 
 const ai = {
@@ -685,6 +689,14 @@ const errors = {
   permissionDenied: "You don't have access to this data.",
 } as const;
 
+const widget = {
+  today: 'Today',
+  next: 'Next due',
+  count: '{count} due today',
+  empty: 'Nothing due. Enjoy your day!',
+  signedOut: 'Open LucaList to see your tasks.',
+} as const;
+
 export const copy = {
   app,
   action,
@@ -709,6 +721,7 @@ export const copy = {
   validation,
   errors,
   settings,
+  widget,
   common: loadingCommon,
 } as const;
 

@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { buildMonthGrid, shiftMonth } from '@/features/tasks/taskLists';
 import { copy } from '@/lib/copy';
 import {
   addDays,
   formatDueDate,
-  formatDueTime,
   isValidDateString,
   monthRange,
   pad2,
@@ -143,119 +142,140 @@ export function DatePickerSheet({ visible, title, value, onCancel, onConfirm }: 
   );
 }
 
-const PRESETS = ['09:00', '13:00', '18:00'];
-const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
-const OPTION_HEIGHT = 44;
+const DEFAULT_TIME = '09:00';
+const TIME_HEIGHT = 56;
 
-function Column<T extends string | number>({
+// Both take the whole text, typed or pasted, and say whether the box may hold it.
+const hourAllowed = (text: string) => /^(0?[1-9]|1[0-2])?$/.test(text);
+// A lone 0 to 9 is the start of a two-digit minute.
+const minuteAllowed = (text: string) => /^([0-5]?\d)?$/.test(text);
+
+function TimeBox({
   label,
-  options,
   value,
-  format,
-  onChange,
+  onChangeText,
+  onBlur,
 }: {
   label: string;
-  options: T[];
-  value: T;
-  format: (option: T) => string;
-  onChange: (option: T) => void;
+  value: string;
+  onChangeText: (text: string) => void;
+  onBlur?: () => void;
 }) {
   const { colors } = useTheme();
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  // One option stays visible above the selected one.
-  const offset = Math.max(0, options.indexOf(value) - 1) * OPTION_HEIGHT;
-  const first = useRef(true);
-  useEffect(() => {
-    scroll.current?.scrollTo({ y: offset, animated: !first.current });
-    first.current = false;
-  }, [offset]);
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={styles.flex}>
-      <AppText variant="caption" muted style={styles.center}>
-        {label}
-      </AppText>
-      <ScrollView
-        ref={scroll}
-        nestedScrollEnabled
-        showsVerticalScrollIndicator={false}
-        accessibilityRole="radiogroup"
+    <View style={[styles.ring, { borderColor: focused ? colors.focusRing : 'transparent' }]}>
+      <TextInput
         accessibilityLabel={label}
-        onLayout={() => scroll.current?.scrollTo({ y: offset, animated: false })}
-        style={[styles.column, { backgroundColor: colors.surface2 }]}
-      >
-        {options.map((option) => {
-          const selected = option === value;
-          return (
-            <Pressable
-              key={option}
-              accessibilityRole="radio"
-              accessibilityLabel={`${label} ${format(option)}`}
-              accessibilityState={{ selected }}
-              onPress={() => onChange(option)}
-              style={[styles.option, selected && { backgroundColor: colors.accent }]}
-            >
-              <AppText variant="h3" color={selected ? colors.onAccent : colors.text}>
-                {format(option)}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+        value={value}
+        onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          onBlur?.();
+        }}
+        keyboardType="number-pad"
+        selectTextOnFocus
+        autoCorrect={false}
+        maxFontSizeMultiplier={1.3}
+        selectionColor={colors.accentSoft}
+        style={[
+          styles.timeBox,
+          {
+            color: colors.text,
+            backgroundColor: colors.surface2,
+            borderColor: focused ? 'transparent' : colors.border,
+          },
+        ]}
+      />
     </View>
   );
 }
 
 export function TimePickerSheet({ visible, title, value, onCancel, onConfirm }: PickerSheetProps) {
-  const { colors } = useTheme();
-  const [draft, setDraft] = useState(value ?? PRESETS[0]);
-  const [hour, minute] = draft.split(':').map(Number);
-  const set = (hour12: number, nextMinute: number, pm: boolean) =>
-    setDraft(`${pad2((hour12 % 12) + (pm ? 12 : 0))}:${pad2(nextMinute)}`);
-  const hour12 = hour % 12 || 12;
-  const pm = hour >= 12;
+  const { colors, scheme } = useTheme();
+  const [startHour, startMinute] = (value ?? DEFAULT_TIME).split(':');
+  const [hour, setHour] = useState(String(Number(startHour) % 12 || 12));
+  const [minute, setMinute] = useState(startMinute);
+  const [pm, setPm] = useState(Number(startHour) >= 12);
+  const [hint, setHint] = useState('');
+
+  const change = (allowed: (text: string) => boolean, apply: (text: string) => void, rejected: string) => {
+    return (text: string) => {
+      if (allowed(text)) apply(text);
+      setHint(allowed(text) ? '' : rejected);
+    };
+  };
+  const incomplete = !hour || !minute;
+  const confirm = () => onConfirm(`${pad2((Number(hour) % 12) + (pm ? 12 : 0))}:${pad2(Number(minute))}`);
 
   return (
-    <BottomSheet
-      visible={visible}
-      title={title}
-      onDismiss={onCancel}
-      footer={<PickerFooter onCancel={onCancel} onConfirm={() => onConfirm(draft)} />}
-    >
-      <AppText variant="display" color={colors.accent} accessibilityLiveRegion="polite" style={styles.center}>
-        {formatDueTime(draft)}
-      </AppText>
-      <View style={styles.chips}>
-        {PRESETS.map((preset) => (
-          <FilterChip
-            key={preset}
-            label={formatDueTime(preset)}
-            selected={draft === preset}
-            onPress={() => setDraft(preset)}
+    <BottomSheet visible={visible} title={title} onDismiss={onCancel}>
+      <View>
+        <View style={styles.timeRow}>
+          <TimeBox
+            label={copy.picker.hour}
+            value={hour}
+            onChangeText={change(hourAllowed, setHour, copy.picker.hourHint)}
           />
-        ))}
+          <AppText variant="h1" maxFontSizeMultiplier={1.3} importantForAccessibility="no">
+            :
+          </AppText>
+          <TimeBox
+            label={copy.picker.minute}
+            value={minute}
+            onChangeText={change(minuteAllowed, setMinute, copy.picker.minuteHint)}
+            onBlur={() => setMinute((current) => current && current.padStart(2, '0'))}
+          />
+          <View
+            accessibilityRole="radiogroup"
+            style={[styles.period, { backgroundColor: colors.surface2, borderColor: colors.border }]}
+          >
+            {[false, true].map((option) => {
+              const selected = option === pm;
+              const label = option ? copy.picker.pm : copy.picker.am;
+              return (
+                <Pressable
+                  key={label}
+                  accessibilityRole="radio"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected }}
+                  onPress={() => setPm(option)}
+                  style={[styles.periodOption, selected && { backgroundColor: colors.accent }]}
+                >
+                  <AppText
+                    variant="label"
+                    maxFontSizeMultiplier={1.3}
+                    color={selected ? colors.onAccent : colors.textMuted}
+                  >
+                    {label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        {/* Always takes its line, so the sheet keeps its height. */}
+        <AppText variant="bodySmall" muted numberOfLines={1} accessibilityLiveRegion="polite" style={styles.hint}>
+          {hint || ' '}
+        </AppText>
       </View>
-      <View style={styles.columns}>
-        <Column
-          label={copy.picker.hour}
-          options={HOURS}
-          value={hour12}
-          format={String}
-          onChange={(next) => set(next, minute, pm)}
+      <View style={styles.timeActions}>
+        <AppButton
+          label={copy.action.cancel}
+          variant="secondary"
+          onPress={onCancel}
+          style={[styles.flex, styles.lip, { borderBottomColor: colors.borderStrong }]}
         />
-        <Column
-          label={copy.picker.minute}
-          options={MINUTES}
-          value={minute}
-          format={pad2}
-          onChange={(next) => set(hour12, next, pm)}
-        />
-        <Column
-          label={copy.picker.period}
-          options={['AM', 'PM']}
-          value={pm ? 'PM' : 'AM'}
-          format={String}
-          onChange={(next) => set(hour12, minute, next === 'PM')}
+        <AppButton
+          label={copy.picker.ok}
+          disabled={incomplete}
+          onPress={confirm}
+          style={[
+            styles.flex,
+            styles.lip,
+            !incomplete && { borderBottomColor: scheme === 'dark' ? colors.borderStrong : colors.accentHover },
+          ]}
         />
       </View>
     </BottomSheet>
@@ -274,8 +294,32 @@ const styles = StyleSheet.create({
   weekday: { flex: 1, textAlign: 'center', paddingVertical: spacing.xs },
   cell: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
   day: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  columns: { flexDirection: 'row', gap: spacing.sm },
-  // Four and a half options, so the cut-off one shows that the column scrolls.
-  column: { height: OPTION_HEIGHT * 4.5, borderRadius: radius.lg, marginTop: spacing.xs, flexGrow: 0 },
-  option: { height: OPTION_HEIGHT, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // Always as wide as the focus ring, so focusing moves nothing.
+  ring: { flex: 1, borderWidth: 2, borderRadius: radius.lg + 4, padding: 2 },
+  timeBox: {
+    ...textStyles.h1,
+    // Android cuts off centered digits when a text field has a line height.
+    lineHeight: undefined,
+    height: TIME_HEIGHT,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+  },
+  period: {
+    flex: 1.7,
+    height: TIME_HEIGHT,
+    marginLeft: spacing.xs,
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    padding: 3,
+  },
+  periodOption: { flex: 1, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  hint: { textAlign: 'center', marginTop: spacing.xs },
+  timeActions: { flexDirection: 'row', gap: spacing.md },
+  lip: { borderRadius: radius.pill, borderBottomWidth: 3 },
 });

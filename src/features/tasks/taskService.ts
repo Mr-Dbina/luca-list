@@ -70,7 +70,7 @@ export async function updateTask(uid: string, task: Task): Promise<void> {
     dueTime: task.dueTime,
     priority: task.priority,
     projectId: task.projectId,
-    repeat: task.dueDate ? (task.repeat ?? null) : null,
+    repeat: task.repeat ?? null,
   };
   await writeOffline(uid, () => ({
     changes: [{ type: 'update', col: 'tasks', id: task.id, data }],

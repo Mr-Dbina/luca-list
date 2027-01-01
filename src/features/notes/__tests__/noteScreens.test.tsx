@@ -39,6 +39,7 @@ let mockPrevent: { on: boolean; run: (event: { repeat: () => void }) => void } =
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories cannot close over imports
     require('react').useEffect(callback, [callback]);

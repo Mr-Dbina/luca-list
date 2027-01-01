@@ -4,7 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'LucaList',
   slug: 'syncore',
-  version: '0.2.0',
+  version: '0.3.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   scheme: 'syncore',
@@ -15,7 +15,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.nickhos.syncore',
-    versionCode: 2,
+    versionCode: 3,
     // Lets reminders fire on the minute on Android 12+; without the grant they fall back to approximate times.
     permissions: ['android.permission.SCHEDULE_EXACT_ALARM'],
     adaptiveIcon: {
@@ -47,6 +47,27 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-image-picker',
       { photosPermission: 'LucaList adds the pictures you pick to your notes.', cameraPermission: false },
+    ],
+    [
+      'react-native-android-widget',
+      {
+        widgets: [
+          {
+            name: 'Tasks',
+            label: 'LucaList tasks',
+            description: "Today's tasks and what is due next",
+            // The smallest size it can shrink to. It starts at 4x2 cells on Android 12 and later.
+            minWidth: '110dp',
+            minHeight: '40dp',
+            targetCellWidth: 4,
+            targetCellHeight: 2,
+            resizeMode: 'horizontal|vertical',
+            previewImage: './assets/widget-preview.png',
+            // The shortest Android allows. Moves tasks to "Today" when the day changes.
+            updatePeriodMillis: 1800000,
+          },
+        ],
+      },
     ],
   ],
   extra: {

@@ -50,7 +50,6 @@ function SelectField({
   icon,
   onPress,
   disabled,
-  dimmed = false,
   helper,
 }: {
   label: string;
@@ -58,7 +57,6 @@ function SelectField({
   icon: ReactNode;
   onPress: () => void;
   disabled: boolean;
-  dimmed?: boolean;
   helper?: string | null;
 }) {
   const { colors } = useTheme();
@@ -75,10 +73,7 @@ function SelectField({
           Keyboard.dismiss();
           onPress();
         }}
-        style={[
-          styles.pickerRow,
-          { backgroundColor: colors.surface, borderColor: colors.borderStrong, opacity: dimmed ? 0.6 : 1 },
-        ]}
+        style={[styles.pickerRow, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}
       >
         {icon}
         <AppText variant="body" style={styles.flex} numberOfLines={1}>
@@ -187,10 +182,7 @@ export function TaskForm({
   const set = <K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) => {
     setValues((current) => {
       const next = { ...current, [key]: value };
-      if (key === 'dueDate' && value === null) {
-        next.dueTime = null;
-        next.repeat = null;
-      }
+      if (key === 'dueDate' && value === null) next.dueTime = null;
       return next;
     });
     setError(null);
@@ -297,11 +289,8 @@ export function TaskForm({
               value={repeatLabel(values.repeat)}
               icon={<Ionicons name="repeat-outline" size={20} color={colors.textMuted} />}
               onPress={() => setRepeatOpen(true)}
-              disabled={saving || !values.dueDate}
-              dimmed={!values.dueDate}
-              helper={
-                !values.dueDate ? copy.task.field.timeNeedsDate : values.repeat ? copy.task.field.repeatHelp : null
-              }
+              disabled={saving}
+              helper={values.repeat ? copy.task.field.repeatHelp : null}
             />
           ) : null}
           <SegmentedControl

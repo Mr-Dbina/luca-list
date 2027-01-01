@@ -1,4 +1,5 @@
 import { addDays, addMonths, isValidDateString, isValidTimeString } from '@/lib/dates';
+import type { ThemeColors } from '@/theme/tokens';
 import type { Subtask, Task, TaskInput, TaskPriority, TaskRepeat } from '@/types/domain';
 
 export const MAX_SUBTASKS = 30;
@@ -10,6 +11,10 @@ export const MANUAL_MIN_ESTIMATE = 5;
 export const MANUAL_MAX_ESTIMATE = 480;
 
 export const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 };
+
+export function priorityBar({ priority }: Pick<Task, 'priority'>, colors: ThemeColors): string {
+  return { high: colors.danger, medium: colors.warning, low: colors.success }[priority];
+}
 
 export const REPEATS: TaskRepeat[] = ['weekly', 'monthly', 'quarterly', 'halfYearly', 'yearly'];
 const REPEAT_MONTHS = { monthly: 1, quarterly: 3, halfYearly: 6, yearly: 12 } as const;
@@ -269,13 +274,13 @@ export function taskToNewFields(input: TaskInput): {
     subtasks: [],
     status: 'todo',
     completedAt: null,
-    repeat: input.dueDate ? (input.repeat ?? null) : null,
+    repeat: input.repeat ?? null,
   };
 }
 
 // The next date counts from the day the task was finished, so late care moves the following one.
 export function nextOccurrence(task: Task, finishedOn: string): ReturnType<typeof taskToNewFields> | null {
-  if (!task.repeat || !task.dueDate) return null;
+  if (!task.repeat) return null;
   const dueDate = task.repeat === 'weekly' ? addDays(finishedOn, 7) : addMonths(finishedOn, REPEAT_MONTHS[task.repeat]);
   return {
     ...taskToNewFields({ ...task, dueDate }),

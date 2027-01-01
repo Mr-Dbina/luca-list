@@ -85,9 +85,18 @@ it('closes without changing the saved repeat', async () => {
   expect(field(copy.task.repeat.weekly)).toBeOnTheScreen();
 });
 
-it('needs a due date first', async () => {
-  await renderForm({ dueDate: null });
-  expect(field(copy.task.repeatNone)).toBeDisabled();
+it('repeats without a due date', async () => {
+  const user = await renderForm({ dueDate: null });
+  await user.press(field(copy.task.repeatNone));
+  await user.press(option(copy.task.repeat.weekly));
+  await user.press(screen.getByRole('button', { name: copy.task.save }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ dueDate: null, repeat: 'weekly' }));
+});
+
+it('keeps the repeat when the due date is cleared', async () => {
+  const user = await renderForm({ repeat: 'weekly' });
+  await user.press(screen.getByRole('button', { name: copy.task.field.clearDate }));
+  expect(field(copy.task.repeat.weekly)).toBeEnabled();
 });
 
 it('still picks a project', async () => {

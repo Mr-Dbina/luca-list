@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -96,24 +96,74 @@ describe('date picker', () => {
 });
 
 describe('time picker', () => {
-  it('confirms a preset', async () => {
+  const hour = () => screen.getByLabelText(copy.picker.hour);
+  const minute = () => screen.getByLabelText(copy.picker.minute);
+  const ok = () => button(copy.picker.ok);
+
+  it('starts at 9:00 AM and shows no labels', async () => {
     const user = await open('time');
-    await user.press(button('1:00 PM'));
-    await user.press(button(copy.picker.confirm));
-    expect(onChange).toHaveBeenCalledWith('13:00');
+    expect(screen.queryByText(copy.picker.hour)).toBeNull();
+    expect(screen.queryByText(copy.picker.minute)).toBeNull();
+    await user.press(ok());
+    expect(onChange).toHaveBeenCalledWith('09:00');
   });
 
   it.each([
     ['09:00', '12', '05', 'AM', '00:05'],
     ['09:00', '12', '00', 'PM', '12:00'],
     ['00:30', '11', '59', 'PM', '23:59'],
-  ])('fine-tunes %s to %s:%s %s', async (initial, hour, minute, period, expected) => {
+    ['13:00', '8', '7', 'AM', '08:07'],
+  ])('changes %s to %s:%s %s', async (initial, nextHour, nextMinute, period, expected) => {
     const user = await open('time', initial);
-    await user.press(radio(`${copy.picker.hour} ${hour}`));
-    await user.press(radio(`${copy.picker.minute} ${minute}`));
-    await user.press(radio(`${copy.picker.period} ${period}`));
-    await user.press(button(copy.picker.confirm));
+    await fireEvent.changeText(hour(), nextHour);
+    await fireEvent.changeText(minute(), nextMinute);
+    await user.press(radio(period));
+    await user.press(ok());
     expect(onChange).toHaveBeenCalledWith(expected);
+  });
+
+  it.each(['0', '00', '13', '99', '123', 'a', '1a', '-1', '1.', ' '])('hour refuses %j', async (text) => {
+    await open('time', '10:30');
+    await fireEvent.changeText(hour(), text);
+    expect(hour().props.value).toBe('10');
+    expect(screen.getByText(copy.picker.hourHint)).toBeOnTheScreen();
+    await fireEvent.changeText(hour(), '1');
+    expect(screen.queryByText(copy.picker.hourHint)).toBeNull();
+  });
+
+  it.each(['60', '99', '123', 'a', '5a', '-5', ' '])('minute refuses %j', async (text) => {
+    await open('time', '10:30');
+    await fireEvent.changeText(minute(), text);
+    expect(minute().props.value).toBe('30');
+    expect(screen.getByText(copy.picker.minuteHint)).toBeOnTheScreen();
+  });
+
+  it.each(['00', '01', '09', '10', '20', '30', '40', '50', '59'])('minute accepts %s', async (text) => {
+    await open('time', '10:30');
+    await fireEvent.changeText(minute(), text);
+    expect(minute().props.value).toBe(text);
+  });
+
+  it('adds the leading zero when the minute box is left', async () => {
+    await open('time', '10:30');
+    await fireEvent.changeText(minute(), '5');
+    await fireEvent(minute(), 'blur');
+    expect(minute().props.value).toBe('05');
+  });
+
+  it('keeps the numbers when AM/PM changes', async () => {
+    const user = await open('time', '10:07');
+    await user.press(radio(copy.picker.pm));
+    expect([hour().props.value, minute().props.value]).toEqual(['10', '07']);
+    expect(radio(copy.picker.pm)).toBeSelected();
+  });
+
+  it.each([hour, minute])('blocks OK while a box is empty', async (box) => {
+    const user = await open('time', '10:30');
+    await fireEvent.changeText(box(), '');
+    expect(ok()).toBeDisabled();
+    await user.press(ok());
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -122,8 +172,7 @@ describe('time picker', () => {
   ])('uses the %s palette', async (scheme, colors) => {
     mockScheme = scheme;
     await open('time', '09:00');
-    const selected = radio(`${copy.picker.hour} 9`);
-    expect(selected).toBeSelected();
-    expect(StyleSheet.flatten(selected.props.style).backgroundColor).toBe(colors.accent);
+    expect(StyleSheet.flatten(radio(copy.picker.am).props.style).backgroundColor).toBe(colors.accent);
+    expect(StyleSheet.flatten(hour().props.style).color).toBe(colors.text);
   });
 });

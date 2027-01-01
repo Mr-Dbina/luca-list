@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useToast } from '@/components/overlays';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -66,12 +66,13 @@ export function useFocusLoad<T>(load: (uid: string) => Promise<T>, deps: unknown
     [uid, stableLoad],
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      void run('focus');
-      return onOfflineChange(() => void run('focus'));
-    }, [run]),
-  );
+  // useFocusEffect can miss the focus event when a route guard opens this screen, which leaves it loading forever.
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) return;
+    void run('focus');
+    return onOfflineChange(() => void run('focus'));
+  }, [focused, run]);
 
   const setData = useCallback((update: (current: T | null) => T | null) => {
     setState((current) => ({ ...current, data: update(current.data) }));

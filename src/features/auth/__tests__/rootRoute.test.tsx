@@ -12,6 +12,8 @@ import RootLayout from '@/app/_layout';
 import Index from '@/app/index';
 import OnboardingScreen from '@/app/onboarding';
 import { onboardingKey, tourKey, WELCOME_KEY } from '@/features/onboarding/flags';
+import { useOnboarding } from '@/features/onboarding/OnboardingProvider';
+import { useFocusLoad } from '@/features/tasks/hooks';
 import { copy } from '@/lib/copy';
 
 jest.mock('@/lib/offlineStore', () => ({ onOfflineChange: () => () => {} }));
@@ -42,6 +44,17 @@ jest.mock('@/features/projects/ProjectsProvider', () => ({
 jest.mock('@/features/tasks/taskService', () => ({ listUpcoming: jest.fn(async () => []), createTask: jest.fn() }));
 
 jest.mock('@/components/TabBar', () => ({ TabBar: () => null }));
+
+// Loads its data the way the real tabs do.
+function LoadingToday() {
+  const { status } = useFocusLoad(async () => 'tasks', []);
+  return <Text>{`Today ${status}`}</Text>;
+}
+
+function ReplaySettings() {
+  const { replay } = useOnboarding();
+  return <Text onPress={replay}>Replay</Text>;
+}
 
 // The real layouts and index, with stub screens behind them.
 const routes = {
@@ -179,5 +192,33 @@ describe('first open and new accounts', () => {
     mockUser = { uid: 'new' };
     await renderRouter(routes, { initialUrl: '/' });
     expect(await screen.findByText('Today screen')).toBeTruthy();
+  });
+
+  it('opens a widget link on top of Today when it starts the app', async () => {
+    mockStatus = 'signedIn';
+    mockUser = { uid: 'old' };
+    await renderRouter(
+      { ...routes, 'new-task': () => <Text>New task screen</Text> },
+      // renderRouter skips +native-intent, which Android runs on the link first.
+      { initialUrl: nativeIntent.redirectSystemPath({ path: 'syncore://new-task', initial: true }) ?? '' },
+    );
+    expect(await screen.findByText('New task screen')).toBeTruthy();
+    expect(router.canGoBack()).toBe(true);
+    await act(async () => router.back());
+    expect(await screen.findByText('Today screen')).toBeTruthy();
+  });
+
+  it('loads Today after the intro is replayed from Settings', async () => {
+    mockStatus = 'signedIn';
+    mockUser = { uid: 'old' };
+    await renderRouter(
+      { ...routes, '(tabs)/today': LoadingToday, '(tabs)/settings': ReplaySettings },
+      { initialUrl: '/' },
+    );
+    expect(await screen.findByText('Today ready')).toBeTruthy();
+    await act(async () => router.navigate('/settings'));
+    await fireEvent.press(await screen.findByText('Replay'));
+    await fireEvent.press(await screen.findByText(copy.onboarding.skip));
+    expect(await screen.findByText('Today ready')).toBeTruthy();
   });
 });

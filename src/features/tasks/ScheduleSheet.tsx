@@ -7,18 +7,15 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { AppText, Checkbox, DogMark, SectionHeader } from '@/components/ui';
 import { copy, fmt } from '@/lib/copy';
 import { formatDueTime, pad2, parseLocalDate } from '@/lib/dates';
-import { radius, spacing, useTheme, type ThemeColors } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 import type { Task } from '@/types/domain';
 
 import { buildTimeline, dayOfMonth, splitAgenda } from './taskLists';
+import { priorityBar } from './taskRules';
 
 const SPRING = { duration: 350, dampingRatio: 1 };
 const FLICK = 500;
 const PREVIEW_COUNT = 2;
-
-export function priorityBar(task: Task, colors: ThemeColors): string {
-  return { high: colors.danger, medium: colors.warning, low: colors.success }[task.priority];
-}
 
 // Dog handle, title, date strip, and room for the raised add button: the least the collapsed sheet can show.
 export const MIN_PEEK = 160;
