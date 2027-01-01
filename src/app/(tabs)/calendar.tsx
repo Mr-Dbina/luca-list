@@ -194,7 +194,9 @@ export default function CalendarScreen() {
                 </View>
               ))}
             </View>
-            {fresh && tasks.length >= MONTH_LIMIT ? <InlineBanner text={copy.calendar.limit} /> : null}
+            {fresh && tasks.filter((task) => !task.preview).length >= MONTH_LIMIT ? (
+              <InlineBanner text={copy.calendar.limit} />
+            ) : null}
 
             <AppText variant="h2" accessibilityRole="header">
               {formatDueDate(selected)}

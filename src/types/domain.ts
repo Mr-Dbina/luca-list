@@ -26,6 +26,8 @@ export interface Task {
   status: TaskStatus;
   completedAt: Date | null;
   repeat?: TaskRepeat | null;
+  // A later day of a repeating task. Never saved, and cannot be ticked yet.
+  preview?: boolean;
   createdAt: Date | null;
   updatedAt: Date | null;
 }

@@ -49,6 +49,7 @@ export function TaskCard({
         checked={done}
         label={fmt(done ? copy.task.markIncomplete : copy.task.markComplete, { title: task.title })}
         onPress={onToggle}
+        disabled={task.preview}
       />
       <Pressable
         accessibilityRole="button"

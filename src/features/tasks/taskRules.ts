@@ -328,6 +328,21 @@ export function taskToNewFields(input: TaskInput): {
   };
 }
 
+// Every day a repeat falls on, without end. Counts from `start` each time, so Jan 31 gives Feb 28 and then Mar 31.
+export function* repeatDates(rule: RepeatRule, start: string): Generator<string, never> {
+  for (let step = 0; ; step += 1) {
+    if ('days' in rule) {
+      const date = addDays(start, step);
+      if (rule.days.includes(parseLocalDate(date).getDay())) yield date;
+      continue;
+    }
+    const count = step * rule.count;
+    if (rule.unit === 'day') yield addDays(start, count);
+    else if (rule.unit === 'week') yield addDays(start, count * 7);
+    else yield addMonths(start, rule.unit === 'year' ? count * 12 : count);
+  }
+}
+
 function nextDueDate(rule: RepeatRule, dueDate: string | null, finishedOn: string): string {
   // Finishing early must not bring back the same day, so day-by-day repeats also pass the old due date.
   const after = dueDate && dueDate > finishedOn ? dueDate : finishedOn;

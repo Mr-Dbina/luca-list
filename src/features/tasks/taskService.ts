@@ -1,7 +1,7 @@
 import { doc } from 'firebase/firestore';
 
 import { cancelReminder, syncReminder } from '@/features/notifications/reminders';
-import { todayLocalDate } from '@/lib/dates';
+import { todayLocalDate, toLocalDateString } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { readOffline, writeOffline, type Change, type Reader } from '@/lib/offlineStore';
 import { tasksCol } from '@/lib/paths';
@@ -13,6 +13,8 @@ import {
   isTaskRepeat,
   nextOccurrence,
   normalizeAiSubtasks,
+  parseRepeat,
+  repeatDates,
   sortSubtasks,
   taskToNewFields,
   toggleAllSubtasks as toggleAllRule,
@@ -22,12 +24,24 @@ import {
 
 const MAX_LIST = 100;
 
+// A repeating task saved without a date is due on its first repeat day from today on.
+function firstRepeatDate(repeat: unknown, createdAt: Date | null): string | null {
+  const rule = parseRepeat(repeat);
+  if (!rule) return null;
+  const today = todayLocalDate();
+  const dates = repeatDates(rule, createdAt ? toLocalDateString(createdAt) : today);
+  let date = dates.next().value;
+  while (date < today) date = dates.next().value;
+  return date;
+}
+
 export function mapTask(id: string, data: Record<string, unknown>): Task {
+  const undated = data.status === 'done' ? null : firstRepeatDate(data.repeat, toDate(data.createdAt));
   return {
     id,
     title: typeof data.title === 'string' ? data.title : '',
     notes: typeof data.notes === 'string' ? data.notes : '',
-    dueDate: typeof data.dueDate === 'string' ? data.dueDate : null,
+    dueDate: typeof data.dueDate === 'string' ? data.dueDate : undated,
     dueTime: typeof data.dueTime === 'string' ? data.dueTime : null,
     priority: data.priority === 'high' || data.priority === 'low' ? data.priority : 'medium',
     projectId: typeof data.projectId === 'string' ? data.projectId : null,
@@ -97,7 +111,9 @@ async function writeChecklist(uid: string, next: Task, now: Date): Promise<Check
         result: { task: next, created: null },
       };
     }
-    const changes: Change[] = [{ type: 'update', col: 'tasks', id: next.id, data: { ...data, repeat: null } }];
+    // Without its repeat, an undated task would lose the day it was finished for.
+    const finished = { ...data, dueDate: next.dueDate, repeat: null };
+    const changes: Change[] = [{ type: 'update', col: 'tasks', id: next.id, data: finished }];
     let created: Task | null = null;
     if (readTask(read, next.id).repeat) {
       const { id } = doc(tasksCol(uid));
@@ -158,9 +174,25 @@ async function runByDate(uid: string, firstDay: string, lastDay?: string): Promi
 
 export const MONTH_LIMIT = 300;
 
+// The days from today on that open repeating tasks will come back, besides their own due date.
+async function listRepeatDays(uid: string, firstDay: string, lastDay: string): Promise<Task[]> {
+  const today = todayLocalDate();
+  const copies: Task[] = [];
+  for (const task of await run(uid, ({ status, repeat }) => status !== 'done' && !!repeat)) {
+    const rule = parseRepeat(task.repeat);
+    if (!rule || !task.dueDate) continue;
+    for (const dueDate of repeatDates(rule, task.dueDate)) {
+      if (dueDate > lastDay) break;
+      if (dueDate < firstDay || dueDate < today || dueDate <= task.dueDate) continue;
+      copies.push(dueDate > today ? { ...task, dueDate, preview: true } : { ...task, dueDate });
+    }
+  }
+  return copies;
+}
+
 // Q-2: one visible month only.
 export async function listMonth(uid: string, firstDay: string, lastDay: string): Promise<Task[]> {
-  return runByDate(uid, firstDay, lastDay);
+  return [...(await runByDate(uid, firstDay, lastDay)), ...(await listRepeatDays(uid, firstDay, lastDay))];
 }
 
 // Tasks that may still need a reminder.

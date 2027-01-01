@@ -1,7 +1,15 @@
 import { addMonths } from '@/lib/dates';
 import type { Task } from '@/types/domain';
 
-import { isTaskRepeat, nextOccurrence, repeatLabel, toRepeat } from '../taskRules';
+import {
+  isTaskRepeat,
+  nextOccurrence,
+  parseRepeat,
+  repeatDates,
+  repeatLabel,
+  toRepeat,
+  type RepeatRule,
+} from '../taskRules';
 import { createTask, deleteTask, saveChecklist, toggleAllSubtasks, updateTask } from '../taskService';
 
 const mockSync = jest.fn();
@@ -75,6 +83,23 @@ it.each([
   ['days:0', null, '2026-12-30', '2027-01-03'],
 ] as const)('%s, due %s and finished %s, is next due %s', (repeat, dueDate, finishedOn, expected) => {
   expect(nextOccurrence(task({ repeat, dueDate }), finishedOn)).toMatchObject({ dueDate: expected, repeat });
+});
+
+it.each([
+  ['daily', '2026-12-30', ['2026-12-30', '2026-12-31', '2027-01-01']],
+  ['every:3:day', '2026-12-30', ['2026-12-30', '2027-01-02', '2027-01-05']],
+  ['every:2:week', '2026-12-30', ['2026-12-30', '2027-01-13', '2027-01-27']],
+  ['monthly', '2027-01-31', ['2027-01-31', '2027-02-28', '2027-03-31']],
+  ['yearly', '2028-02-29', ['2028-02-29', '2029-02-28', '2030-02-28']],
+  ['days:1,3,5', '2026-12-31', ['2027-01-01', '2027-01-04', '2027-01-06']],
+])('%s from %s falls on %s', (repeat, start, expected) => {
+  const dates = repeatDates(parseRepeat(repeat) as RepeatRule, start);
+  expect(expected.map(() => dates.next().value)).toEqual(expected);
+});
+
+it('saves the day a repeating task was finished for', async () => {
+  await toggleAllSubtasks('alice', task(), NOW);
+  expect(mockWrite.mock.calls[0][0][0].data).toMatchObject({ dueDate: '2026-11-20', repeat: null });
 });
 
 it('reads only repeats it understands', () => {

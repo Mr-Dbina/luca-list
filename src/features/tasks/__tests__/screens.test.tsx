@@ -302,6 +302,12 @@ describe('TEST-10 Home', () => {
     expect(handle(copy.schedule.open)).toBeOnTheScreen();
   });
 
+  it('does not tick a later repeat day in the Schedule', async () => {
+    home([], [makeTask({ title: 'Gym', dueDate: '2026-12-31', repeat: 'daily', preview: true })]);
+    await render(<TodayScreen />, { wrapper: Providers });
+    expect(await screen.findByRole('checkbox')).toBeDisabled();
+  });
+
   it('changes the day from the date strip and completes a task with revert on failure', async () => {
     home(
       [],
@@ -435,6 +441,30 @@ describe('TEST-11 Calendar', () => {
     expect(screen.getByText(copy.calendar.anytime)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /(December 15|15 December).*1 task due/ })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /(December 14|14 December).*no tasks due/ })).toBeOnTheScreen();
+  });
+
+  it('ticks only the current day of a repeating task', async () => {
+    const gym = makeTask({ title: 'Gym', dueDate: '2026-12-31', repeat: 'daily' });
+    mockService.listMonth.mockResolvedValue([{ ...gym, dueDate: '2026-12-30' }, gym]);
+    mockService.toggleAllSubtasks.mockResolvedValue({ task: { ...gym, status: 'done', repeat: null }, created: null });
+    const user = userEvent.setup();
+    await render(<CalendarScreen />, { wrapper: Providers });
+    await user.press(await screen.findByRole('checkbox', { name: fmt(copy.task.markComplete, { title: 'Gym' }) }));
+    expect(
+      await screen.findByRole('checkbox', { name: fmt(copy.task.markIncomplete, { title: 'Gym' }) }),
+    ).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: /(December 30|30 December).*1 task due/ }));
+    expect(screen.getByRole('checkbox', { name: fmt(copy.task.markComplete, { title: 'Gym' }) })).toBeOnTheScreen();
+  });
+
+  it('opens a later repeat day but does not tick it', async () => {
+    const gym = makeTask({ title: 'Gym', dueDate: '2026-12-31', repeat: 'daily', preview: true });
+    mockService.listMonth.mockResolvedValue([gym]);
+    const user = userEvent.setup();
+    await render(<CalendarScreen />, { wrapper: Providers });
+    expect(await screen.findByRole('checkbox')).toBeDisabled();
+    await user.press(screen.getByRole('button', { name: /^Gym/ }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/task/[id]', params: { id: gym.id } });
   });
 
   it('shows the empty day state and opens New Task with that date', async () => {

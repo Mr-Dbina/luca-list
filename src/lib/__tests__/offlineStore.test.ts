@@ -218,6 +218,72 @@ it('filters and orders lists like the old server queries', async () => {
   expect([ids(home.open), ids(home.scheduled)]).toEqual([['t2', 't1', 't3'], ['t4']]);
 });
 
+describe('repeating tasks on the calendar', () => {
+  // A Thursday.
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date(2026, 11, 24, 9),
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+    server.clear();
+    server.set(`users/${UID}`, { displayName: 'Alice', email: 'a@example.com', createdAt: at, updatedAt: at });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const put = (patch: object) => server.set(`${TASKS}/t1`, serverTask(patch));
+  const december = async () =>
+    (await listMonth(UID, '2026-12-01', '2026-12-31')).map(({ dueDate, preview }) => [
+      Number(dueDate?.slice(8)),
+      preview ?? false,
+    ]);
+  const previews = (...days: number[]) => days.map((day) => [day, true]);
+
+  it('shows an undated daily task today and on every later day', async () => {
+    put({ dueDate: null, repeat: 'daily' });
+    expect(await december()).toEqual([[24, false], ...previews(25, 26, 27, 28, 29, 30, 31)]);
+    expect(await listMonth(UID, '2027-01-01', '2027-01-31')).toHaveLength(31);
+    // The widget copies open tasks that have a date.
+    expect((await listHome(UID, '2026-12-24', '2026-12-24')).open).toMatchObject([{ id: 't1', dueDate: '2026-12-24' }]);
+  });
+
+  it('shows chosen weekdays only', async () => {
+    put({ dueDate: null, repeat: 'days:1,3,5' });
+    expect(await december()).toEqual([[25, false], ...previews(28, 30)]);
+  });
+
+  it('counts an undated repeat from the day it was created', async () => {
+    put({ dueDate: null, repeat: 'weekly', createdAt: new Date(2026, 11, 2, 12) });
+    expect(await december()).toEqual([[30, false]]);
+  });
+
+  it('shows the later days of a dated repeat, also in later months', async () => {
+    put({ dueDate: '2026-12-17', repeat: 'weekly' });
+    expect(await december()).toEqual([[17, false], [24, false], ...previews(31)]);
+    const january = await listMonth(UID, '2027-01-01', '2027-01-31');
+    expect(january.map((task) => task.dueDate)).toEqual(['2027-01-07', '2027-01-14', '2027-01-21', '2027-01-28']);
+  });
+
+  it('can finish an overdue daily task on its day today', async () => {
+    put({ dueDate: '2026-12-22', repeat: 'daily' });
+    expect((await december()).slice(0, 3)).toEqual([[22, false], [24, false], ...previews(25)]);
+    const [, today] = await listMonth(UID, '2026-12-01', '2026-12-31');
+    const { created } = await toggleAllSubtasks(UID, today);
+    expect(created?.dueDate).toBe('2026-12-25');
+    expect(await load()).toMatchObject({ status: 'done', dueDate: '2026-12-24' });
+  });
+
+  it('keeps a finished undated repeat on its day', async () => {
+    put({ dueDate: null, repeat: 'daily' });
+    await toggleAllSubtasks(UID, await load());
+    expect((await listMonth(UID, '2026-12-24', '2026-12-24')).map((task) => task.status)).toEqual(['done']);
+  });
+
+  it('leaves out tasks with no date and no repeat', async () => {
+    put({ dueDate: null });
+    expect(await december()).toEqual([]);
+  });
+});
+
 it('saves an AI checklist once', async () => {
   await load();
   const items = Array.from({ length: 5 }, (_, i) => ({

@@ -101,6 +101,7 @@ function ScheduleItem({ task, onOpen, onToggle }: { task: Task; onOpen: () => vo
         checked={done}
         label={fmt(done ? copy.task.markIncomplete : copy.task.markComplete, { title: task.title })}
         onPress={onToggle}
+        disabled={task.preview}
       />
     </View>
   );

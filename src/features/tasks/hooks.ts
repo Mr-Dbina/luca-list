@@ -128,6 +128,7 @@ export function useToggleTask(onChange: (task: Task) => void, onCreated: () => P
   );
 }
 
+// A repeating task is listed once per day, so the date has to match too.
 export function replaceTask(list: Task[], next: Task): Task[] {
-  return list.map((item) => (item.id === next.id ? next : item));
+  return list.map((item) => (item.id === next.id && item.dueDate === next.dueDate ? next : item));
 }
