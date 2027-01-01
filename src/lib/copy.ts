@@ -713,9 +713,9 @@ const errors = {
 
 const widget = {
   today: 'Today',
-  next: 'Next due',
+  next: 'Up next',
   count: '{count} due today',
-  empty: 'Nothing due. Enjoy your day!',
+  empty: 'No open tasks. Enjoy your day!',
   signedOut: 'Open LucaList to see your tasks.',
 } as const;
 

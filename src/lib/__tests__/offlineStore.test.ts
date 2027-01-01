@@ -242,7 +242,7 @@ describe('repeating tasks on the calendar', () => {
     put({ dueDate: null, repeat: 'daily' });
     expect(await december()).toEqual([[24, false], ...previews(25, 26, 27, 28, 29, 30, 31)]);
     expect(await listMonth(UID, '2027-01-01', '2027-01-31')).toHaveLength(31);
-    // The widget copies open tasks that have a date.
+    // The widget copies open tasks.
     expect((await listHome(UID, '2026-12-24', '2026-12-24')).open).toMatchObject([{ id: 't1', dueDate: '2026-12-24' }]);
   });
 

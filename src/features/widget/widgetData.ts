@@ -3,14 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isOverdue } from '@/lib/dates';
 import type { Task } from '@/types/domain';
 
-// The widget draws without the app open, so the app leaves it a small copy of the open tasks that have a date.
+// The widget draws without the app open, so the app leaves it a small copy of the open tasks.
 const WIDGET_KEY = 'syncore.widget';
 
 export type WidgetTask = Pick<Task, 'id' | 'title' | 'dueDate' | 'dueTime' | 'priority'>;
 
 export async function saveWidgetTasks(tasks: Task[]): Promise<void> {
   const copied = tasks
-    .filter((task) => task.dueDate !== null && task.status !== 'done')
+    .filter((task) => task.status !== 'done')
     .map(({ id, title, dueDate, dueTime, priority }): WidgetTask => ({ id, title, dueDate, dueTime, priority }));
   await AsyncStorage.setItem(WIDGET_KEY, JSON.stringify(copied));
 }
@@ -27,17 +27,20 @@ export async function clearWidgetTasks(): Promise<void> {
 
 const overdue = (task: WidgetTask, today: string) => isOverdue({ dueDate: task.dueDate, status: 'todo' }, today);
 
-// Tasks without a time come last in their day.
+// Tasks without a time come last in their day, and tasks without a date ("null") after every date.
 const dueKey = (task: WidgetTask) => `${task.dueDate} ${task.dueTime ?? '99:99'}`;
 
 // Overdue tasks count as today's, because they still need doing. They come first.
+// Tasks without a date end the list of what is next.
 export function splitWidgetTasks(tasks: WidgetTask[], today: string) {
   const sorted = [...tasks].sort((a, b) => dueKey(a).localeCompare(dueKey(b)));
   return {
     today: sorted
-      .filter((task) => (task.dueDate ?? '') <= today)
+      .filter((task) => task.dueDate !== null && task.dueDate <= today)
       .map((task) => ({ ...task, overdue: overdue(task, today) })),
-    next: sorted.filter((task) => (task.dueDate ?? '') > today).map((task) => ({ ...task, overdue: false })),
+    next: sorted
+      .filter((task) => task.dueDate === null || task.dueDate > today)
+      .map((task) => ({ ...task, overdue: false })),
   };
 }
 
@@ -79,7 +82,7 @@ export function layoutWidget(
     return { ...shape, ...share(today, next, Math.min(WIDGET.maxCompact, fits(height - 2 * WIDGET.compactPadding))) };
   }
   const room = height - 2 * WIDGET.padding - WIDGET.header - WIDGET.headerGap;
-  // With nothing due today, "Next due" becomes the heading and needs no label of its own.
+  // With nothing due today, "Up next" becomes the heading and needs no label of its own.
   if (today.length === 0) return { ...shape, today, next: next.slice(0, fits(room)) };
   const labelled = fits(room - labelHeight - WIDGET.gap);
   if (next.length === 0 || labelled < 2) return { ...shape, today: today.slice(0, fits(room)), next: [] };

@@ -4,7 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'LucaList',
   slug: 'syncore',
-  version: '0.4.1',
+  version: '0.4.2',
   orientation: 'portrait',
   icon: './assets/icon.png',
   scheme: 'syncore',
@@ -15,7 +15,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.nickhos.syncore',
-    versionCode: 5,
+    versionCode: 6,
     // Lets reminders fire on the minute on Android 12+; without the grant they fall back to approximate times.
     permissions: ['android.permission.SCHEDULE_EXACT_ALARM'],
     adaptiveIcon: {

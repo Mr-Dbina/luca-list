@@ -16,7 +16,8 @@ const link = (path: string) => ({ clickAction: 'OPEN_URI', clickActionData: { ur
 function dueLabel(row: WidgetRow, today: string): string {
   if (row.overdue) return copy.tasks.overdueMarker;
   const time = row.dueTime ? formatDueTime(row.dueTime) : null;
-  if (!row.dueDate || row.dueDate === today) return time ?? copy.calendar.anytime;
+  if (!row.dueDate) return copy.tasks.group.noDate;
+  if (row.dueDate === today) return time ?? copy.calendar.anytime;
   return time ? `${formatDueDate(row.dueDate)}, ${time}` : formatDueDate(row.dueDate);
 }
 
@@ -67,7 +68,7 @@ export function TasksWidget({ tasks, info, colors, today = todayLocalDate() }: P
 
   const row = (item: WidgetRow) => {
     const due = dueLabel(item, today);
-    const later = item.dueDate !== null && item.dueDate > today;
+    const later = item.dueDate === null || item.dueDate > today;
     return (
       <FlexWidget
         key={item.id}

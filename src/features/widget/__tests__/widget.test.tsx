@@ -85,6 +85,14 @@ describe('layout', () => {
     ]);
   });
 
+  it('lists tasks without a date last, in the order they came', () => {
+    const tasks = [task('someday', null), task('idea', null), ...TASKS];
+    expect(ids(layoutWidget(tasks, TODAY, size(320, 500)))).toEqual([
+      ['late', 'timed', 'untimed'],
+      ['soon', 'later', 'someday', 'idea'],
+    ]);
+  });
+
   it('moves tasks to today when the day changes', () => {
     expect(ids(layoutWidget(TASKS, '2027-01-05', size(320, 500)))).toEqual([
       ['late', 'timed', 'untimed', 'soon'],
@@ -131,6 +139,15 @@ describe('drawing', () => {
     expect(texts(draw(320, 320))).toEqual(expect.arrayContaining([copy.tasks.overdueMarker, copy.calendar.anytime]));
   });
 
+  it('shows a task without a date, even when it is the only one', () => {
+    expect(texts(draw(320, 180, [task('someday', null)]))).toEqual([
+      copy.widget.next,
+      '+',
+      'Task someday',
+      copy.tasks.group.noDate,
+    ]);
+  });
+
   it('links each row to its task and the button to a new one', () => {
     const links = draw(320, 400).flatMap((node) => node.props.clickActionData?.uri ?? []);
     expect(links).toEqual(expect.arrayContaining(['syncore://new-task', 'syncore://task/late', 'syncore://task/soon']));
@@ -163,18 +180,19 @@ describe('updates', () => {
     expect((await run()).props.colors).toBe(darkColors);
   });
 
-  it('copies open dated tasks after each change and forgets them at sign-out', async () => {
+  it('copies open tasks after each change and forgets them at sign-out', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     const open = [
       { ...task('a', TODAY), status: 'todo', notes: 'private' },
       { ...task('b', null), status: 'todo' },
+      { ...task('c', TODAY), status: 'done' },
     ];
     jest.mocked(listHome).mockResolvedValue({ open: open as Task[], scheduled: [] });
     const { rerender } = await renderHook(
       ({ status }: { status: 'signedIn' | 'signedOut' }) => useTaskWidget(status, 'alice', true),
       { initialProps: { status: 'signedIn' }, wrapper: ThemeProvider },
     );
-    await waitFor(async () => expect(await readWidgetTasks()).toEqual([task('a', TODAY)]));
+    await waitFor(async () => expect(await readWidgetTasks()).toEqual([task('a', TODAY), task('b', null)]));
     jest.mocked(listHome).mockResolvedValue({ open: [], scheduled: [] });
     mockSaved();
     await waitFor(async () => expect(await readWidgetTasks()).toEqual([]));
