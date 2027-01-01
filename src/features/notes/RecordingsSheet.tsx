@@ -78,7 +78,8 @@ export function RecordingsSheet({
       const seconds = Math.round(live.durationMillis / 1000);
       setRecording(false);
       await recorder.stop();
-      await setAudioModeAsync({ allowsRecording: false });
+      // On Android a mode without playsInSilentMode turns it off, and a phone on silent then plays nothing.
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       if (!recorder.uri) throw new Error('no recording');
       const file = await keepRecording(uid, noteId, recorder.uri);
       await onChange([...recordings, { file, seconds }]);
