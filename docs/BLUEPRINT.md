@@ -287,6 +287,36 @@ Let a user turn a vague task into a short, prioritized checklist in under three 
   - [ ] Given a free-tier quota is exhausted, then the affected feature shows a clear retry or quota message and never prompts an upgrade charge.
 - **Edge cases:** KV rate-limit writes fail open with a log; Groq 429 shows a short-break message; Google Calendar unavailable leaves the task saved.
 
+#### Epic C: Luca, First Run, and Notes (after v1)
+
+**US-13 (P1):** As a new user, I want Luca to greet me and help me save a first task, so that I know what the app does before I see an empty list.
+- **Acceptance criteria:**
+  - [ ] Given a fresh install, when I open the app signed out, then SCR-18 shows once and two taps (one with Reduce Motion) or Skip lead to Sign in.
+  - [ ] Given a profile created just now, when sign-in finishes, then SCR-19 opens; an existing account goes straight to Today.
+  - [ ] Given step 4, when I save a valid title, then one real task due today is saved, even on a double tap, and no AI offer appears.
+  - [ ] Given I skip or finish, then Today opens with four tips that I can step through or close.
+  - [ ] Given Settings, when I tap "Replay the intro", then SCR-19 opens again and no data changes.
+- **Edge cases:** storage that cannot be read opens the normal app; a failed save keeps the typed title; the app closed during onboarding opens it again.
+
+**US-14 (P1):** As a user, I want a notebook for text, lists, pictures, sketches, and recordings, so that ideas that are not tasks have a place.
+- **Acceptance criteria:**
+  - [ ] Given a note, when I type, then it is saved by itself and the header says Saved.
+  - [ ] Given notes, then I can search titles and text, filter by folder, and start from a template.
+  - [ ] Given the editor, then bold, italic, underline, two heading levels, seven text sizes, highlight, alignment, bulleted, numbered, and tickable lists, pictures, handwriting, undo, and redo work on blank, lined, grid, or dotted paper in both themes.
+  - [ ] Given a note, then I can record and play audio and export the page as a PDF.
+- **Edge cases:** a full phone shows an error and asks before closing; a damaged file hides only its own note; account deletion removes the notes on this phone.
+
+**US-15 (P1):** As a user, I want an assistant that writes, summarizes, rewrites, explains, and organizes note text, so that rough notes become useful.
+- **Acceptance criteria:**
+  - [ ] Given selected text, when I choose an action, then only that text is sent and the result can replace it or go at the end.
+  - [ ] Given no result is accepted, then the note is unchanged. An accepted result can be undone.
+- **Edge cases:** the daily AI limit is shared with breakdowns; a note with pictures cannot be replaced as a whole.
+
+**US-16 (P2):** As a user, I want to choose when I am reminded, so that notifications fit my day.
+- **Acceptance criteria:**
+  - [ ] Given reminders are on, then I can be reminded on time, 10 minutes, or 1 hour early, and turn on a daily check-in from Luca at a time I pick.
+  - [ ] Given I tick the last task due today, then Luca celebrates on Today.
+
 ### 3.2 Functional Requirements
 
 | ID | Requirement | Priority | Related stories |
@@ -311,6 +341,10 @@ Let a user turn a vague task into a short, prioritized checklist in under three 
 | FR-18 | Online-first actions fail with a clear message when offline; no write queue is attempted. | P0 | US-2, US-4, US-10 |
 | FR-19 | No app push or local reminders exist; reminder behavior belongs to Google Calendar events. | P0 | US-10 |
 | FR-20 | Delete account removes Google credentials and calendar first, then Firestore data and the Auth user. | P0 | US-11 |
+| FR-21 | Luca, the animated mascot, greets new users on SCR-18 and SCR-19, gives four tips on Today, and appears in empty, loading, and error states. | P1 | US-13 |
+| FR-22 | Notes support rich text, lists, checklists, pictures, drawing, audio, folders, search, templates, four papers, automatic saving, and PDF export, stored on the phone. | P1 | US-14 |
+| FR-23 | The Worker offers five AI actions on note text under the shared daily limit. | P1 | US-15 |
+| FR-24 | Reminder lead time and a daily check-in are configurable; finishing the last task due today is celebrated. Replaces the "no local reminders" part of FR-19. | P2 | US-16 |
 
 ### 3.3 Non-Functional Requirements
 
@@ -766,6 +800,9 @@ Folder purposes: `app/` holds only route files and thin screen composition; `src
 | ADR-8 | No plan file or store release for v1; run app via Expo Go + Metro | $0, no Apple/Google fees | "Deployment" means Firebase + Worker production configuration and Expo Go smoke test; PC/Metro must run to use the app |
 | ADR-9 | Worker-hosted OAuth uses polling with a random state; no deep-link return required | Expo Go custom scheme deep links are unreliable without a dev build | App polls while foregrounded; expires after 5 minutes; state single-use; AppState resume rechecks |
 | ADR-10 | Rate-limit AI starts in KV, fail-open on KV quota errors | KV free writes are limited; Groq free limits protect spend | 20 breakdown starts/user/day; 10 connect starts/hour/user; logs warning when KV unavailable |
+| ADR-11 | First-run state lives in AsyncStorage per account (`syncore.welcomeSeen`, `syncore.onboarding.<uid>`, `syncore.tour.<uid>`) | No schema or rules change; only a profile created just now sets `pending`, so existing users never see it | A reinstall does not repeat onboarding for an existing account; unreadable storage means "nothing to show" |
+| ADR-12 | Notes are files on the phone: `notes/<uid>/<id>.json`, `<id>.html`, and recordings | Pictures and audio do not fit the free Firestore plan or its 1 MB document limit | No sync or backup; removing the app deletes notes; the UI says so |
+| ADR-13 | The note editor is a local HTML page in `react-native-webview` | One editor gives rich text, drawing, and PDF without a custom native build; works in Expo Go | Content Security Policy allows only the app's own script; text from AI, paste, and templates is always escaped |
 
 ---
 
@@ -1103,6 +1140,15 @@ Task calendar map fields:
 - **Errors:** 400 `VALIDATION_ERROR`, 401 `UNAUTHORIZED`, 502 `CALENDAR_UPSTREAM_ERROR` (only when deleteCalendar true fails), 500 `INTERNAL_ERROR`.
 - **Business rules:** Settings disconnect leaves existing events and the Syncore calendar in Google; account deletion uses `deleteCalendar:true` and stops if cleanup fails.
 
+**API-10: Note assistant**
+- **Method and path:** `POST /v1/ai/note`
+- **Auth required:** Yes
+- **Related stories:** US-15; FR-23
+- **Request body:** `{ "action": "generate" | "summarize" | "rewrite" | "explain" | "organize", "text": "1 to 8000 characters" }`. Unknown keys are rejected.
+- **Behavior:** counts one start against the same daily counter as API-2, then calls Groq (15 s timeout, 3000 tokens, one retry). Note text is sent as untrusted data and never logged.
+- **Success 200:** `{ "success": true, "data": { "text": "..." }, "error": null }`
+- **Errors:** 400 `VALIDATION_ERROR`, 401 `UNAUTHORIZED`, 413 `PAYLOAD_TOO_LARGE`, 429 `AI_DAILY_LIMIT_REACHED` or `AI_BUSY`, 502 `AI_UNAVAILABLE`, 500 `INTERNAL_ERROR`.
+
 ### 3.4 Endpoint Summary
 
 | ID | Method | Path | Auth | Role | Purpose |
@@ -1116,6 +1162,7 @@ Task calendar map fields:
 | API-7 | GET | `/v1/calendar/connection` | Firebase ID token | User | Read connection status and validate token |
 | API-8 | POST | `/v1/calendar/sync` | Firebase ID token | User | Upsert or delete one task event |
 | API-9 | POST | `/v1/calendar/disconnect` | Firebase ID token | User | Revoke/delete creds; optional calendar cleanup |
+| API-10 | POST | `/v1/ai/note` | Firebase ID token | User | Write, summarize, rewrite, explain, or organize note text |
 
 ### 3.5 External Integration Contracts
 
@@ -1382,6 +1429,26 @@ service cloud.firestore {
 - **Expected:** contrast targets met (body ≥ 4.5:1, strong borders ≥ 3:1, on-accent ≥ 4.5:1, semantic pill text ≥ 4.5:1); labels read correctly; no clipped core content at 200% text; targets ≥ 44 pt.
 - **Type:** Unit + manual.
 
+**TEST-21: Luca component**
+- **Covers:** FR-21, NFR-5
+- **Expected:** every pose renders all its layers; hidden from screen readers without a label; no idle or loop with Reduce Motion, in the background, or off screen; timers cleared on unmount.
+- **Type:** Component (`src/components/__tests__/luca.test.tsx`).
+
+**TEST-22: First run**
+- **Covers:** US-13, FR-21
+- **Expected:** gate routes new, existing, and signed-out users correctly and survives broken storage; Skip works at every step; step 4 saves one task on a double tap and keeps the title after a failure.
+- **Type:** Component (`rootRoute.test.tsx`, `onboarding.test.tsx`).
+
+**TEST-23: Notes**
+- **Covers:** US-14, US-15, FR-22, FR-23
+- **Expected:** storage keeps accounts apart and the old note when the phone is full; text never becomes markup; the last letters are stored before closing; API-10 validates input and shares the daily limit.
+- **Type:** Unit, component, and Worker. Formatting, drawing, and pictures inside the editor page are a manual check.
+
+**TEST-24: Reminder options**
+- **Covers:** US-16, FR-24
+- **Expected:** early reminders fall back to on time; changing the lead time reschedules; the check-in survives a restore.
+- **Type:** Unit (`reminders.test.ts`).
+
 ### 4.7 Test Data and Environments
 
 - **Automated tests:** Worker tests mock all `fetch` calls to Groq and Google; no real network. App component tests use fixed fixtures in `src/features/**/__fixtures__` or inline builders. Rules tests use the Firestore emulator with project ID `demo-syncore-rules`.
@@ -1561,6 +1628,8 @@ No paid CI minutes are required: use GitHub free tier for public repos or stay w
 ```
 App launch
 └── Auth gate (_layout.tsx)
+    ├── Signed out, first open of this install -> SCR-18 Welcome, then (auth) stack
+    ├── Signed in, onboarding pending -> SCR-19 Onboarding, then Today with the tour
     ├── Signed out -> (auth) stack
     │   ├── SCR-1 Sign in
     │   ├── SCR-2 Create account
@@ -1574,6 +1643,8 @@ App launch
         │   └── Tab 5: SCR-15 Settings
         ├── Pushed (outside tabs)
         │   ├── SCR-5 All Tasks            (from Today "See all")
+        │   ├── SCR-20 Notes               (from the Today header)
+        │   │   └── SCR-21 Note editor     (from a note or a template)
         │   ├── SCR-8 Task Detail          (from any task card)
         │   ├── SCR-12 Project Detail      (from Projects card)
         │   ├── SCR-7 Edit Task modal      (from Task Detail)
@@ -1596,6 +1667,7 @@ Navigation rules:
 - N-6: Every modal that can lose typed input (New Task, Edit Task, Project Editor, AI Wizard after an answer) asks before discarding.
 - N-7: Deep links are accepted only for `syncore://` app routes used internally; no public web links and no auth callback deep link. OAuth results return through polling, not deep link (ADR-9); the callback page opens bare `syncore://` only to bring the installed app forward.
 - N-8: System back on Android follows the same rule as the visible back control; on the first tab it exits only when no modal or sheet is open.
+- N-9: SCR-18 and SCR-19 always show Skip and never block the app. System back steps back inside SCR-19, closes the app on its first step, and goes to Today after the task is saved. In SCR-21, back closes an open drawing first and then saves.
 
 ### A2. Flow Inventory
 
@@ -1609,6 +1681,8 @@ Navigation rules:
 | FLOW-6 | Calendar browse and add from date | SCR-14, SCR-6, SCR-8 | Calendar tab | Task detail or New Task | US-9, FR-12 |
 | FLOW-7 | Projects | SCR-11, SCR-12, SCR-13, SCR-6 | Projects tab | Project task list updated | US-8, FR-11 |
 | FLOW-8 | Delete account | SCR-15, SCR-17 | Settings Delete account | Signed out with data removed, or stopped with Retry | US-11, FR-20 |
+| FLOW-9 | First run | SCR-18, SCR-1 to SCR-3, SCR-19, SCR-4 | First open of an install, or a new account | Today with the tour | US-13, FR-21 |
+| FLOW-10 | Write a note | SCR-4, SCR-20, SCR-21 | "Open notes" on Today | Note saved on the phone | US-14, US-15, FR-22, FR-23 |
 
 ### A3. Detailed Flow Specifications
 
@@ -1698,6 +1772,9 @@ Navigation rules:
 | bootstrapping | Splash with dog mark | session restored / none | signedIn / signedOut |
 | signedOut | SCR-1 stack | successful sign-in or register | signedIn |
 | signedIn | Tabs | sign out, account deleted | signedOut |
+| signedOut, welcome not seen | SCR-18 | two taps, one tap with Reduce Motion, or Skip | signedOut |
+| signedIn, onboarding pending | SCR-19 | Skip or finish | signedIn, tour pending |
+| signedIn, tour pending | Today with tips | Close, last tip, or first tick | signedIn |
 | deleting | SCR-17 progress | success / failure | signedOut / signedIn with error |
 
 **Task status**
@@ -1893,6 +1970,31 @@ Shared rules for every screen: root uses `bg`; cards use `surface` with `border`
 - Success: brief "Account deleted." then Sign in with toast.
 - Related: US-11, FR-20, API-9, FLOW-8, SEC-9, TEST-15.
 
+**SCR-18: Welcome**
+- Purpose: a first hello, once per install, before Sign in.
+- Layout: full-screen `bg`; Luca centered; a hint below; Skip top right from the start. The whole screen is one button, "Wake Luca".
+- Behavior: first tap, he rubs his eye and dozes off; second tap, he wakes, runs off, peeks in from the left edge, and leaves. Taps are ignored while a step plays.
+- Related: US-13, FR-21, FLOW-9, TEST-22.
+
+**SCR-19: Onboarding**
+- Purpose: four steps for a new account, ending in one real task.
+- Layout: four progress segments and Skip; text; Luca in the space that is left; one primary button.
+- Steps: 1 greeting by first name; 2 capture; 3 sample checklist; 4 a title field in a CMP-29 card, then "First task saved".
+- States: validation error, saving, and save failed under the field. With the keyboard open, Luca shrinks or leaves first.
+- Related: US-13, FR-21, FLOW-9, TEST-22.
+
+**SCR-20: Notes**
+- Purpose: find or start a note.
+- Layout: back header; search; folder chips; note cards, newest first; "New note" opens the template sheet; the line "Notes are saved on this phone only."
+- States: loading, empty, nothing found, error.
+- Related: US-14, FR-22, FLOW-10, TEST-23.
+
+**SCR-21: Note editor**
+- Purpose: write one note.
+- Layout: header with save state, AI assistant, recordings, and options (paper, folder, PDF, delete); title; the page with a scrolling tool row above the keyboard; full-page drawing board.
+- States: loading, missing note, saving, saved, could not save, leave without saving.
+- Related: US-14, US-15, FR-22, FR-23, FLOW-10, TEST-23.
+
 **Screen to component and token coverage**
 
 | Screen | Components | Key tokens |
@@ -1905,6 +2007,8 @@ Shared rules for every screen: root uses `bg`; cards use `surface` with `border`
 | SCR-10 | CMP-14, CMP-16, CMP-23, CMP-24 | `surface`, `accent`, `accent-soft`, `border-strong` |
 | SCR-14 | CMP-2, CMP-5, CMP-19 | `surface`, `surface-2`, `accent`, `accent-soft`, `border` |
 | SCR-15, SCR-17 | CMP-1, CMP-3, CMP-12, CMP-13, CMP-17, CMP-25 | `surface`, `danger`, `danger-soft`, `success` |
+| SCR-18, SCR-19 | CMP-1, CMP-3, CMP-28, CMP-29 | `bg`, `surface`, `accent`, `border`, `success` |
+| SCR-20, SCR-21 | CMP-1, CMP-2, CMP-3, CMP-12, CMP-15, CMP-16, CMP-17, CMP-30, CMP-31, CMP-32 | `surface`, `surface-2`, `accent`, `accent-soft`, `border` |
 | Global | CMP-21, CMP-22, CMP-26 | all theme tokens via `useTheme()` |
 
 ---
@@ -2089,7 +2193,8 @@ Core icon map: Today `home`/`home-outline`; Calendar `calendar`/`calendar-outlin
 - `assets/dog-mark.png`: 512 x 512 transparent tight crop of the dog head; rendered in UI inside a circular `accent-soft` badge at sizes 24 (header avatar), 48 (AI offer, sync card), 72 (auth hero), 96 (empty states), 120 (launch splash).
 - `assets/favicon.png`: 48 x 48 from icon for Expo web config only; web app is not shipped.
 - In-app usage: dog mark is never recolored, tinted, outlined, cropped by text, or stretched; always `resizeMode: "contain"` with explicit width/height; decorative copies have `accessibilityLabel="Syncore dog"` only on the auth hero and empty states, others hidden from screen readers.
-- No other mascot, emoji, or illustrated character appears in v1. No carabao/water-buffalo asset is bundled.
+- Luca, the full-body mascot (CMP-28, artwork in `assets/luca/`), may appear beside the dog mark. Use the layers as supplied: never recolor, crop, or redraw them.
+- No other mascot, emoji, or illustrated character appears. No carabao/water-buffalo asset is bundled.
 - In Expo Go the OS shows the Expo Go icon; the prepared icon appears on the auth hero, splash, and About row. This is stated in README and PRD assumptions.
 
 ### B6. Component Library
@@ -2112,8 +2217,8 @@ Shared rules: every component uses tokens from B2 to B4; every pressable shows p
 | CMP-12 | ConfirmDialog | Centered `surface` card radius-card padding 24 width 88% with `scrim`; title H2, body Body, vertical or horizontal buttons (primary right, secondary left; stacked when text large). Destructive confirm uses CMP-1 danger. | idle, pending (confirm disabled with spinner). Hardware back cancels. | role alert; title announced; buttons labeled; focus trapped. |
 | CMP-13 | InlineBanner / Toast | InlineBanner: radius-control, padding 12, leading icon, BodySmall text, optional action link; tones info (`accent-soft` / `text` or `accent-hover`), success (`success-soft` / `success-ink`), warning (`warning-soft` / `warning-ink`), danger (`danger-soft` / `danger-ink`). Toast: bottom floating pill above tab bar, `text` bg with `bg` text (inverted, contrast ≥ 15:1 both themes), BodySmall, optional action, auto-dismiss 3.5 s. | visible, dismissing. Max one toast at a time; new toast replaces old. | Live region polite for banner and toast; toast text readable by screen reader before dismiss timer starts (extend to 5 s when screen reader running). |
 | CMP-14 | Skeleton | `surface-2` rounded blocks matching the real layout's geometry, optional shimmer `skeleton-highlight` moving 1200 ms (static under Reduce Motion). | static blocks; container has `accessibilityLabel="Loading"` and `accessibilityState={{busy:true}}`. | Single focus stop labeled "Loading <screen>"; no repeated announcements. |
-| CMP-15 | EmptyState | Centered column padding 24: CMP-26 dog mark in `accent-soft` badge (96), title H2, body BodySmall `text-muted`, primary CMP-1 action. | static; action optional. | Text read in order; action button labeled. |
-| CMP-16 | ErrorState | Centered column: `danger-soft` circle with `alert-circle` in `danger-ink`, title H2, body BodySmall, primary "Try again" CMP-1, optional secondary ghost. | static; retrying shows button spinner. | Title announced via live region when it replaces content; retry labeled. |
+| CMP-15 | EmptyState | Centered column padding 24: CMP-28 Luca (`pose`, default `sit`, and `size`, default 140, at most 22% of the window height), title H2, body BodySmall `text-muted`, primary CMP-1 action. | static; action optional. | Text read in order; action button labeled. |
+| CMP-16 | ErrorState | Centered column: CMP-28 Luca in `wait` at 140, `alert-circle` 24 in `danger-ink` beside the title H2, body BodySmall, primary "Try again" CMP-1, optional secondary ghost. | static; retrying shows button spinner. | Title announced via live region when it replaces content; retry labeled. |
 | CMP-17 | SegmentedControl | Track `surface-2` radius-control padding 4, equal-width segments min height 40 inside 44, selected segment `surface` fill with `border-strong` border and semibold label (elevation E0; `accent-soft` fill with `accent-hover` label in light for stronger state), icons optional. | default, selected, disabled, pressed. Used for priority (SCR-6/7, Subtask Editor) and theme (SCR-15). | role radio group; each segment role radio with selected state; group label "Priority" or "Theme". |
 | CMP-18 | ProjectCard | `surface` card radius-card E1, overflow hidden: top band 8 pt in project tint base, inner padding 16: initial badge 36 circle in tint base with tint ink Letter, project name H3 2 lines, Caption "<done> of <total> tasks done", CMP-8 progress bar with `accent` fill. | default, pressed (`surface-2`), pending delete (dimmed). | Button label "<project name>, <done> of <total> tasks done". |
 | CMP-19 | CalendarDayCell | Cell width = grid width / 7, height 52, radius-control: day number Numeric; today outlined with 1.5 pt `accent` ring; selected filled `accent` circle 36 with `on-accent` number; has-tasks dot 5 pt `accent` centered below number (on selected cell dot becomes `on-accent`); max one dot plus trailing "+" Caption when more than 3 tasks; outside-month cells empty spacer. | default, today, selected, selected+today, has-tasks, disabled (outside month), pressed. | Button label "<Weekday, D Month>, <n> tasks due" or "No tasks due"; selected state; today hint "Today". |
@@ -2125,6 +2230,11 @@ Shared rules: every component uses tokens from B2 to B4; every pressable shows p
 | CMP-25 | CalendarSyncRow | Card row in Task Detail and Settings: 44 pt leading icon circle (`surface-2` with `cloud-*` icon colored by state), title Label ("Add to Google Calendar" or "Google Calendar"), subtitle BodySmall state copy, trailing Switch (task row) or CMP-1 button (Settings). Switch track on `accent`, thumb `surface`; off track `border-strong`, thumb `surface`. | off, disabled (no due date: helper "Add a due date first"), pending (spinner replaces switch, row disabled), synced (icon `success`), error (icon `danger`, inline CMP-13 danger + "Retry sync" ghost button), reconnect required (icon `warning`, "Reconnect" button). | Switch role with label and state; status text read; disabled hint explains due date requirement. |
 | CMP-26 | DogMark | Circular badge `accent-soft` with `assets/dog-mark.png` inside at 78% of badge; sizes 24, 48, 72, 96, 120; no border; badge padding fixed per size (24:2, 48:6, 72:10, 96:12, 120:16). | static; optional `accessibilityLabel="Syncore dog"` only on auth hero and empty states. | Decorative hidden except auth hero/empty states as noted. |
 | CMP-27 | SectionHeader | Row: title H2 or H3 (default H3 for list sections), optional Caption count, optional trailing text button ("See all" in `accent` Label, 44 pt hit area). | static; trailing optional. | Title header role; trailing button labeled with destination ("See all tasks"). |
+| CMP-28 | Luca | Layered picture of the mascot: `pose` (15), `size`, `animated`, `onPress`; ref with blink, wag, ears, nod, bounce, shakePaw, rubEye. React Native `Animated` only. | Crossfades once a pose has loaded; stops when unfocused or in the background; a still picture with Reduce Motion. | Hidden from screen readers unless it has a label. |
+| CMP-29 | LucaPeekCard | Luca looks over the top edge of any card, with his paws in front of it. | Rises once in 460 ms; takes no space when `size` is 0. | Decorative; the card keeps its own labels. |
+| CMP-30 | LucaBanner | `accent-soft` card on Today: Luca 112 beside a bubble with an icon chip, progress, text, and close. Used by the tour and the celebration. | tip 1 to 4, ticked, celebrating. | Text is a live region; close is labeled. |
+| CMP-31 | NoteAiSheet | Bottom sheet: five action chips, prompt field for Write, result with Replace, Add to the end, Discard. | idle, working, result, error. | Errors and progress are live regions. |
+| CMP-32 | RecordingsSheet | Bottom sheet: recordings with play, pause, delete, and one record button. | empty, recording, playing, permission denied. | Every control names its recording. |
 
 ### B7. Motion and Feedback
 
@@ -2139,10 +2249,26 @@ Shared rules: every component uses tokens from B2 to B4; every pressable shows p
 | Toast | in 150 ms, hold 3.5 s (5 s with screen reader), out 150 ms | ease-out | Bottom above tab bar |
 | Skeleton shimmer | 1200 ms loop | linear | Disabled and rendered static under Reduce Motion |
 
+**Luca (CMP-28, CMP-29)**
+
+| Motion | Values |
+|---|---|
+| Pose change | Old pose fades out in 140 ms. New pose fades in over 250 ms, scaling (0.97, 0.94), then (1.01, 1.02) at 60%, then 1 |
+| Blink | `eyes-closed` shown and open eyes hidden for 130 ms. Only when the pose's eyes are `open` or `up` |
+| Wag | Tail 0, -10, +7, 0 degrees; 210 ms per wag, ease-in-out |
+| Ears | Left 0, 9, -2, 0 and right 0, -9, 2, 0 degrees; 380 ms |
+| Nod | 0 to 7 degrees by 35%, hold to 70%, back to 0; 900 ms |
+| Bounce | 400 ms each: squash (1.03, 0.95), rise 9% of size at 45% with (0.985, 1.03), squash at 90%, rest. Origin 50%, 94%. Adds ears and wag |
+| Shake paw | 0, 12, -6, 8, 0 degrees; 620 ms |
+| Rub eye | Paw moves (-1.5%, 2.5%) and turns -3 degrees, head turns -2.5 degrees, and back; 420 ms, 4 times |
+| Breathing | `sleep` only: scale (1.012, 1.022) and back, 3400 ms, looping |
+| Idle | Every 2.2 to 4.4 s (random): blink, and sometimes 3 wags (40%) or ears (20%). Not in `sleep` |
+
 - M-1: Respect Reduce Motion via `AccessibilityInfo.isReduceMotionEnabled()` and `useReducedMotion` hook; under Reduce Motion all slides/springs become 120 ms fades or instant, and shimmer stops.
 - M-2: No haptics in v1 (no extra module).
 - M-3: Loading feedback must appear within 100 ms of a tap; buttons show an inline spinner immediately and remain disabled until settled.
 - M-4: No animation blocks input; durations over 250 ms only for sheet/screen transitions using platform defaults.
+- M-5: Luca is the one exception to M-4 and to "no looping": he may breathe, idle, and run longer than 250 ms. Never under Reduce Motion, in the background, or on a screen without focus.
 
 ### B8. Visual Composition Notes
 
@@ -2158,6 +2284,21 @@ Shared rules: every component uses tokens from B2 to B4; every pressable shows p
 ### B9. Copy Table
 
 **Voice:** plain, warm, brief. Sentence case. Address the user as "you". Never blame the user, never use "oops", "oopsie", exclamation marks, "please note", "utilize", "seamlessly", "powerful", or "unlock". Buttons are verbs. Errors say what happened, what it means for the data, and what to do next. Every string in the app comes from one copy module (`src/lib/copy.ts`) so tests can assert key strings.
+
+**LucaList additions.** The app name is LucaList; the mascot is Luca. Exact text lives in `src/lib/copy.ts` under `welcome`, `onboarding`, `tour`, `notes`, `settings.notifications`, and `today.celebrate`.
+
+| Key | Text |
+|---|---|
+| welcome.asleep / welcome.dozed | Tap to wake Luca / He dozed off. Tap again |
+| onboarding.hello.title | Hi {name}, I'm Luca. |
+| onboarding.capture.title | Get it out of your head |
+| onboarding.steps.title | Big task? I'll break it into steps |
+| onboarding.first.title | What's one thing on your mind? |
+| onboarding.saved.title | First task saved |
+| tour.tips | This is Today. Whatever is due shows up here. / Calendar puts a dot on every day that has a task. / Projects keep related tasks together. / You're all set. Try ticking off your first task. |
+| tour.ticked | Done. That deserves a play bow. |
+| notes.onPhone | Notes are saved on this phone only. |
+| notes.ai.notice | The text is sent to the AI service when you tap an action. Pictures and recordings are never sent. |
 
 **Global and navigation**
 
@@ -3093,6 +3234,10 @@ Stored value is the base64 envelope from 5.2; tests decrypt to compare and asser
 | US-10 | FR-13, FR-14, FR-16, FR-19 | SCR-7, SCR-8, SCR-15, SCR-16 | FLOW-5 | TBL-2.calendar, TBL-4a/b, OP-4, OP-10 to OP-14, OP-19, OP-20, API-4 to API-9 | CMP-13, CMP-25, CMP-11, CMP-26 | TEST-12, TEST-13, TEST-14, TEST-17, TEST-19 | 7 |
 | US-11 | FR-15, FR-20 | SCR-15, SCR-17 | FLOW-8 | TBL-1, TBL-4a, OP-18 to OP-23, API-7, API-9 | CMP-1, CMP-3, CMP-12, CMP-13, CMP-17, CMP-25 | TEST-15, TEST-19 | 3, 5, 7 |
 | US-12 | FR-16, FR-18 | All | All | All limits 9.4; no billing | All | TEST-16, TEST-17, TEST-18, TEST-19 + secret/billing scan | 1, 8, 9 |
+| US-13 | FR-21 | SCR-18, SCR-19, SCR-4 | FLOW-9 | ADR-11 flags; `createTask` | CMP-28, CMP-29, CMP-30 | TEST-21, TEST-22 | F-004 |
+| US-14 | FR-22 | SCR-20, SCR-21 | FLOW-10 | ADR-12 files; no network | CMP-15, CMP-16, CMP-32 | TEST-23 | F-005 |
+| US-15 | FR-23 | SCR-21 | FLOW-10 | API-10 | CMP-31 | TEST-23 | F-005 |
+| US-16 | FR-24 | SCR-15, SCR-4 | none | Local notifications | CMP-17, CMP-30 | TEST-24 | F-005 |
 
 ### 10.2 Functional Requirements
 
@@ -3118,6 +3263,10 @@ Stored value is the base64 envelope from 5.2; tests decrypt to compare and asser
 | FR-18 | US-2, US-4, US-10 | Error mapping, offline copy | TEST-18, TEST-19 | 8 |
 | FR-19 | US-10 | No notification modules; Google reminders only | Dependency check (no expo-notifications), TEST-19 | 7, 8 |
 | FR-20 | US-11 | SCR-17, OP-21 to OP-23, API-9 | TEST-15, TEST-19 | 7 |
+| FR-21 | US-13 | SCR-18, SCR-19, CMP-28 to CMP-30 | TEST-21, TEST-22 | F-004 |
+| FR-22 | US-14 | SCR-20, SCR-21, ADR-12, ADR-13 | TEST-23 | F-005 |
+| FR-23 | US-15 | CMP-31, API-10 | TEST-23 | F-005 |
+| FR-24 | US-16 | SCR-15, `reminders.ts` | TEST-24 | F-005 |
 
 ### 10.3 Non-Functional Requirements and Other Registers
 
@@ -3853,6 +4002,8 @@ Follow the six steps in Section 2.11. No feature is added without a Doc 1 requir
 | F-001 | Syncore v1 initial build (all Docs 1-4 scope) | Initial blueprint approval 2026-12-21 | US-1 to US-12, FR-1 to FR-20, NFR-1 to NFR-10 | Planned: Phases 1 to 9, not started |
 | F-002 | Optional free local Android APK build | Post-v1 option noted in A2 | None yet; would need new US/FR IDs | Idea only, not approved, excluded from v1 |
 | F-003 | Any other feature | None requested | None assigned | No other features approved for v1 |
+| F-004 | Luca: animated mascot, welcome, onboarding, Today tour | Owner request 2027-01-01 (`docs/luca/PROMPT.md`) | US-13, FR-21 | Built; device check pending |
+| F-005 | LucaList: notes editor, AI note assistant, reminder options, celebration, app rename | Owner request 2027-01-01 | US-14 to US-16, FR-22 to FR-24 | Built; device check and Worker deploy of API-10 pending |
 
 ### 7.3 Feature Prompt
 
@@ -3870,6 +4021,7 @@ Use the Section 2.10 Master Prompt Template. Replace:
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-21 | Project owner with AI assistance | Initial approved blueprint: Global Header, PRD, TRD, App Flow and Design Brief, Backend Schema, and 9-phase Implementation Plan for Syncore v1 at $0 in Expo Go |
+| 0.2 | 2027-01-01 | Project owner with AI assistance | App renamed to LucaList. Added Luca (US-13) and notes, note AI, and reminder options (US-14 to US-16) with their screens, components, API-10, ADR-11 to ADR-13, and tests. Older sections still describe the original online-first plan with Google Calendar, which the code no longer follows |
 
 ## ID Index
 
@@ -3877,25 +4029,25 @@ Use the Section 2.10 Master Prompt Template. Replace:
 |---|---|---|---|
 | A | Assumption / constraint | A1 to A14 | Global Header G.2 |
 | OBJ | Product objective | OBJ-1 to OBJ-4 | Doc 1 2.2 |
-| US | User story | US-1 to US-12 | Doc 1 3.1 |
-| FR | Functional requirement | FR-1 to FR-20 | Doc 1 3.2 |
+| US | User story | US-1 to US-16 | Doc 1 3.1 |
+| FR | Functional requirement | FR-1 to FR-24 | Doc 1 3.2 |
 | NFR | Non-functional requirement | NFR-1 to NFR-10 | Doc 1 3.3 |
 | M | Success metric | M-1 to M-8 | Doc 1 5.2 |
 | TR | Technical goal | TR-1 to TR-8 | Doc 2 1.2 |
-| ADR | Architecture decision record | ADR-1 to ADR-10 | Doc 2 2.8 |
+| ADR | Architecture decision record | ADR-1 to ADR-13 | Doc 2 2.8 |
 | TBL | Table / KV record | TBL-1, TBL-2, TBL-2a, TBL-3, TBL-4, TBL-4a to TBL-4d | Doc 2 3.1, Doc 4 2 and 5 |
-| API | Worker endpoint | API-1 to API-9 | Doc 2 3.3 |
+| API | Worker endpoint | API-1 to API-10 | Doc 2 3.3 |
 | SEC | Security control | SEC-1 to SEC-15 | Doc 2 4.1 and 4.2 |
-| TEST | Test case | TEST-1 to TEST-20 | Doc 2 4.6 |
+| TEST | Test case | TEST-1 to TEST-24 | Doc 2 4.6 |
 | DEP | Monitoring / deployment control | DEP-1 to DEP-4 | Doc 2 5.7 |
-| SCR | Screen | SCR-1 to SCR-17 | Doc 3 Part A A5 |
-| FLOW | User flow | FLOW-1 to FLOW-8 | Doc 3 Part A A2 and A3 |
-| N | Navigation rule | N-1 to N-8 | Doc 3 Part A A1 |
-| CMP | Component | CMP-1 to CMP-27 | Doc 3 Part B B6 |
+| SCR | Screen | SCR-1 to SCR-21 | Doc 3 Part A A5 |
+| FLOW | User flow | FLOW-1 to FLOW-10 | Doc 3 Part A A2 and A3 |
+| N | Navigation rule | N-1 to N-9 | Doc 3 Part A A1 |
+| CMP | Component | CMP-1 to CMP-32 | Doc 3 Part B B6 |
 | C | Color rule | C-1 to C-7 | Doc 3 Part B B2 |
 | T | Typography rule | T-1 to T-5 | Doc 3 Part B B3 |
 | L | Layout rule | L-1 to L-6 | Doc 3 Part B B4 |
-| M (motion) | Motion rule | M-1 to M-4 | Doc 3 Part B B7 |
+| M (motion) | Motion rule | M-1 to M-5 | Doc 3 Part B B7 |
 | BN | Mobile navigation rule | BN-1 to BN-7 | Doc 3 Part B B12 |
 | CP | Copy rule | CP-1 to CP-5 | Doc 3 Part B B9 |
 | A11Y | Accessibility requirement | A11Y-1 to A11Y-14 | Doc 3 Part B B10 |
@@ -3907,7 +4059,7 @@ Use the Section 2.10 Master Prompt Template. Replace:
 | V | Data volume rule | V-1 to V-3 | Doc 4 12 |
 | P | Phase checklist item | P1-1 to P9-12 | Doc 5 Section 2 |
 | FAIL | Failure register item | FAIL-1 to FAIL-26 | Doc 5 Section 3 |
-| F | Post-v1 feature log item | F-001 to F-003 | Doc 5 Section 7.2 |
+| F | Post-v1 feature log item | F-001 to F-005 | Doc 5 Section 7.2 |
 
 ## Links
 
