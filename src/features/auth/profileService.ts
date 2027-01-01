@@ -13,7 +13,7 @@ function mapProfile(data: Record<string, unknown>): UserProfile {
 }
 
 export function defaultDisplayName(name: string | null | undefined, email: string): string {
-  const candidate = (name ?? '').trim() || email.split('@')[0] || 'Luca user';
+  const candidate = (name ?? '').trim() || email.split('@')[0] || 'LucaList user';
   return candidate.slice(0, 80);
 }
 

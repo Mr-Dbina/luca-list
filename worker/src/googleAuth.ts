@@ -99,14 +99,14 @@ export function htmlPage(title: string, message: string, extra = ''): string {
 
 // Chrome can block the automatic jump to the app, so the button stays as the fallback.
 export const SUCCESS_HTML = htmlPage(
-  'Luca is connected.',
-  'Return to the Luca app.',
-  `<a href="syncore://" style="display:inline-block;padding:14px 24px;border-radius:12px;background:#6E533F;color:#FFFFFF;font-weight:600;text-decoration:none">Return to Luca</a><script>${RETURN_SCRIPT}</script>`,
+  'LucaList is connected.',
+  'Return to the LucaList app.',
+  `<a href="syncore://" style="display:inline-block;padding:14px 24px;border-radius:12px;background:#6E533F;color:#FFFFFF;font-weight:600;text-decoration:none">Return to LucaList</a><script>${RETURN_SCRIPT}</script>`,
 );
 
 export const CALLBACK_HTML = {
   success: SUCCESS_HTML,
-  cancelled: htmlPage('Sign-in cancelled.', 'You can close this page and return to Luca.'),
-  failed: htmlPage('Sign-in failed.', 'Close this page and try again in Luca.'),
-  expired: htmlPage('That link expired.', 'Return to Luca and try again.'),
+  cancelled: htmlPage('Sign-in cancelled.', 'You can close this page and return to LucaList.'),
+  failed: htmlPage('Sign-in failed.', 'Close this page and try again in LucaList.'),
+  expired: htmlPage('That link expired.', 'Return to LucaList and try again.'),
 };

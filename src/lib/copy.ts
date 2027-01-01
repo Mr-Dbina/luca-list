@@ -1,5 +1,5 @@
 const app = {
-  name: 'Luca',
+  name: 'LucaList',
   dogLabel: 'Luca dog',
 } as const;
 
@@ -339,12 +339,12 @@ const settings = {
     toggle: 'Task reminders',
     on: 'You get a notification when a task with a due time is due.',
     off: 'Turn on to get a notification when a task with a due time is due.',
-    blocked: 'Notifications are blocked for Luca in your phone settings.',
+    blocked: 'Notifications are blocked for LucaList in your phone settings.',
     openSettings: 'Open phone settings',
     inexact: 'Your phone may deliver reminders a few minutes late.',
     allowExact: 'Allow exact times',
     test: 'Send test notification',
-    testTitle: 'Luca reminders work',
+    testTitle: 'LucaList reminders work',
     testBody: 'You will get one like this when a task is due.',
     failed: "Couldn't update reminders. Try again.",
     channel: 'Task reminders',
@@ -364,20 +364,20 @@ const settings = {
   signingOut: 'Signing out...',
   deleteAccount: 'Delete account',
   about: 'About',
-  version: 'Luca {version}',
+  version: 'LucaList {version}',
   aiDataLink: 'How AI uses your data',
   privacyLink: 'Privacy',
   aiDataBody: [
     'AI only runs when you tap "Yes, break it down" on a task.',
-    "Then this task's title, notes, priority, due date, and your five answers are sent through Luca's server to the AI service to write questions and a checklist.",
+    "Then this task's title, notes, priority, due date, and your five answers are sent through LucaList's server to the AI service to write questions and a checklist.",
     'In Notes, the text you choose is sent the same way, and only when you tap an AI action.',
-    "Nothing is sent when you say no. Luca doesn't use your tasks to train AI, and the AI service doesn't keep them for Luca.",
+    "Nothing is sent when you say no. LucaList doesn't use your tasks to train AI, and the AI service doesn't keep them for LucaList.",
   ],
   privacyBody: [
-    'Luca stores your name, email, projects, and tasks in your own private space. Only you can read them.',
+    'LucaList stores your name, email, projects, and tasks in your own private space. Only you can read them.',
     'Notes, with their pictures and recordings, stay on this phone. They are not backed up, and removing the app deletes them.',
     'Reminders are scheduled on this phone. They are not sent through a server.',
-    'Luca has no ads and no analytics. Deleting your account removes your data.',
+    'LucaList has no ads and no analytics. Deleting your account removes your data.',
   ],
   dev: {
     title: 'Developer tools',
@@ -391,7 +391,7 @@ const settings = {
 } as const;
 
 const deleteAccount = {
-  title: 'Delete your Luca account?',
+  title: 'Delete your LucaList account?',
   bodyIntro: 'This permanently deletes:',
   items: ['Your profile, projects, and tasks', 'Your notes on this phone', 'Your sign-in account'],
   irreversible: "This can't be undone.",
@@ -485,7 +485,7 @@ const auth = {
   profileError: {
     title: "Couldn't load your profile.",
   },
-  loading: 'Loading Luca',
+  loading: 'Loading LucaList',
 } as const;
 
 const welcome = {
