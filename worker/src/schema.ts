@@ -56,6 +56,12 @@ export const breakdownRequest = z.strictObject({
 });
 export type BreakdownRequest = z.infer<typeof breakdownRequest>;
 
+export const noteRequest = z.strictObject({
+  action: z.enum(['generate', 'summarize', 'rewrite', 'explain', 'organize']),
+  text: trimmed(1, 8000),
+});
+export type NoteAction = z.infer<typeof noteRequest>['action'];
+
 // Groq output contracts (Doc 2 3.5). Extra keys are tolerated from the model but never forwarded.
 export const groqQuestions = z.object({
   questions: z
@@ -73,6 +79,8 @@ export const groqQuestions = z.object({
     )
     .length(5),
 });
+
+export const groqNote = z.object({ text: trimmed(1, 12_000) });
 
 export const groqSubtasks = z.object({
   subtasks: z

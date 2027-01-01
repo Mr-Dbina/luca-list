@@ -84,6 +84,8 @@ function RootNavigator() {
             <Stack.Screen name="task/[id]" />
             <Stack.Screen name="ai-wizard/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             <Stack.Screen name="project/[id]" />
+            <Stack.Screen name="notes" />
+            <Stack.Screen name="note/[id]" />
             <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
           </Stack.Protected>
           <Stack.Protected guard={onboarding} redirectTo={status === 'signedIn' ? '(tabs)' : '(auth)'}>

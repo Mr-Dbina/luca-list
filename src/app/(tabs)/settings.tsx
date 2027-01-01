@@ -11,6 +11,7 @@ import { updateDisplayName, validateDisplayName } from '@/features/auth/profileS
 import { clearSampleData, loadSampleData } from '@/features/dev/sampleData';
 import { NotificationsCard } from '@/features/notifications/NotificationsCard';
 import { restoreReminders } from '@/features/notifications/reminders';
+import { useOnboarding } from '@/features/onboarding/OnboardingProvider';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { listUpcoming } from '@/features/tasks/taskService';
 import { copy, copyText, fmt } from '@/lib/copy';
@@ -27,6 +28,7 @@ export default function SettingsScreen() {
   const { colors, preference, setPreference } = useTheme();
   const { user, profile, signOut, refreshProfile } = useAuth();
   const { reload } = useProjects();
+  const { replay } = useOnboarding();
   const toast = useToast();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -170,6 +172,7 @@ export default function SettingsScreen() {
         </AppText>
         <Card style={styles.card}>
           <AppText variant="body">{fmt(copy.settings.version, { version })}</AppText>
+          <AppButton label={copy.settings.replay} variant="secondary" icon="play-outline" onPress={replay} />
           <Pressable accessibilityRole="button" onPress={() => setSheet('ai')} style={styles.link}>
             <AppText variant="label" color={colors.accent}>
               {copy.settings.aiDataLink}

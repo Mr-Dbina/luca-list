@@ -39,7 +39,7 @@ const WORKER_CODES: Record<string, { message: string; retryable: boolean }> = {
   UNAUTHORIZED: { message: 'Session expired. Sign in again.', retryable: false },
   PAYLOAD_TOO_LARGE: { message: "That's too much text.", retryable: false },
   NOT_FOUND: { message: "We couldn't find that.", retryable: false },
-  AI_DAILY_LIMIT_REACHED: { message: "You've used all 20 AI breakdowns for today.", retryable: false },
+  AI_DAILY_LIMIT_REACHED: { message: "You've used all 20 AI requests for today.", retryable: false },
   AI_BUSY: { message: 'AI is taking a short break. Try again in about 30 seconds.', retryable: true },
   AI_UNAVAILABLE: { message: "AI couldn't build that. Your task is unchanged.", retryable: true },
   RATE_LIMITED: { message: copy.errors.tooMany, retryable: true },

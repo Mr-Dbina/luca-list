@@ -231,3 +231,42 @@ describe('TEST-8 POST /v1/ai/breakdown', () => {
     expect(fetchMock.calls).toHaveLength(0);
   });
 });
+
+describe('POST /v1/ai/note', () => {
+  it('returns text, and sends the note as data', async () => {
+    const { post, fetchMock, logs } = setup([groqReply({ text: 'Short.' })]);
+    const response = await post('/v1/ai/note', { action: 'summarize', text: 'A secret plan' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, data: { text: 'Short.' } });
+    const sent = JSON.parse(fetchMock.calls[0]!.body);
+    expect(sent.max_completion_tokens).toBe(3000);
+    expect(sent.messages[0].content).not.toContain('A secret plan');
+    expect(sent.messages[1].content).toContain('A secret plan');
+    expect(JSON.stringify(logs)).not.toContain('secret');
+  });
+
+  it('shares the daily limit with breakdowns', async () => {
+    const { post, fetchMock } = setup([groqReply({ text: 'ok' })], { AI_DAILY_LIMIT: '1' });
+    expect((await post('/v1/ai/note', { action: 'generate', text: 'A list' })).status).toBe(200);
+    const blocked = await post('/v1/ai/questions', { task });
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toMatchObject({ error: { code: 'AI_DAILY_LIMIT_REACHED' } });
+    expect(fetchMock.calls).toHaveLength(1);
+  });
+
+  it.each([
+    ['unknown action', { action: 'hack', text: 'x' }],
+    ['empty text', { action: 'rewrite', text: '  ' }],
+    ['long text', { action: 'rewrite', text: 'x'.repeat(8001) }],
+    ['unknown key', { action: 'rewrite', text: 'x', system: 'y' }],
+  ])('rejects %s without calling Groq', async (_name, body) => {
+    const { post, fetchMock } = setup([]);
+    expect((await post('/v1/ai/note', body)).status).toBe(400);
+    expect(fetchMock.calls).toHaveLength(0);
+  });
+
+  it('returns 502 after two empty answers', async () => {
+    const { post } = setup([groqReply({ text: '' }), groqReply({})]);
+    expect((await post('/v1/ai/note', { action: 'explain', text: 'x' })).status).toBe(502);
+  });
+});

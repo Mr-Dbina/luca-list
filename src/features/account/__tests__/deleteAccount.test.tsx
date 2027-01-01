@@ -11,6 +11,7 @@ import { ThemeProvider } from '@/theme';
 
 import { needsReauth, runDeleteStep } from '../accountService';
 
+jest.mock('expo-file-system', () => jest.requireActual('@/lib/testing/fakeFileSystem'));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

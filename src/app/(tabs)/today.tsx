@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
@@ -288,6 +288,11 @@ export default function TodayScreen() {
                 </AppText>
               ) : null}
             </View>
+            <IconButton
+              icon="document-text-outline"
+              label={copy.notes.open}
+              onPress={() => router.push('/notes' as Href)}
+            />
             <IconButton
               icon="settings-outline"
               label={copy.today.openSettings}

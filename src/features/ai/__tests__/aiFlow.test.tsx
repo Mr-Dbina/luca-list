@@ -248,10 +248,10 @@ describe('TEST-6 AI wizard (SCR-10)', () => {
 
   it('daily limit shows the mapped AI message', async () => {
     mockAi.generateQuestions.mockRejectedValueOnce(
-      new AppError('AI_DAILY_LIMIT_REACHED', "You've used all 20 AI breakdowns for today.", false),
+      new AppError('AI_DAILY_LIMIT_REACHED', "You've used all 20 AI requests for today.", false),
     );
     await render(<AiWizardScreen />, { wrapper: Providers });
-    expect(await screen.findByText("You've used all 20 AI breakdowns for today.")).toBeTruthy();
+    expect(await screen.findByText("You've used all 20 AI requests for today.")).toBeTruthy();
   });
 
   async function reachBuild() {

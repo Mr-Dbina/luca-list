@@ -11,6 +11,7 @@ export interface GroqConfig {
   model: string;
   fetchImpl: typeof fetch;
   timeoutMs?: number;
+  maxTokens?: number;
 }
 
 class RetryableFailure extends Error {}
@@ -40,7 +41,7 @@ async function attempt<T>(
           { role: 'user', content: user },
         ],
         temperature: 0.3,
-        max_completion_tokens: 900,
+        max_completion_tokens: config.maxTokens ?? 900,
         // Keeps gpt-oss reasoning short so the JSON answer fits the token budget and the 8 s timeout.
         reasoning_effort: 'low',
         response_format: { type: 'json_object' },
