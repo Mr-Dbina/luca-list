@@ -145,6 +145,12 @@ describe('TEST-5 AI offer (SCR-9)', () => {
     expect(screen.queryByText(copy.task.detail.aiCta)).toBeNull();
   });
 
+  it('shows a custom repeat in words', async () => {
+    mockService.getTask.mockResolvedValue(makeTask({ repeat: 'every:3:day' }));
+    await render(<TaskDetailScreen />, { wrapper: Providers });
+    expect(await screen.findByText('Every 3 days')).toBeTruthy();
+  });
+
   it('does not show the offer without the one-time param, but the AI card opens it', async () => {
     await render(<TaskDetailScreen />, { wrapper: Providers });
     await fireEvent.press(await screen.findByRole('button', { name: copy.task.detail.aiCta }));

@@ -1,6 +1,7 @@
-import { addDays, addMonths, isValidDateString, isValidTimeString } from '@/lib/dates';
+import { copy, fmt } from '@/lib/copy';
+import { addDays, addMonths, isValidDateString, isValidTimeString, parseLocalDate, WEEKDAYS } from '@/lib/dates';
 import type { ThemeColors } from '@/theme/tokens';
-import type { Subtask, Task, TaskInput, TaskPriority, TaskRepeat } from '@/types/domain';
+import type { RepeatPreset, RepeatUnit, Subtask, Task, TaskInput, TaskPriority, TaskRepeat } from '@/types/domain';
 
 export const MAX_SUBTASKS = 30;
 export const AI_MIN_SUBTASKS = 3;
@@ -16,11 +17,60 @@ export function priorityBar({ priority }: Pick<Task, 'priority'>, colors: ThemeC
   return { high: colors.danger, medium: colors.warning, low: colors.success }[priority];
 }
 
-export const REPEATS: TaskRepeat[] = ['weekly', 'monthly', 'quarterly', 'halfYearly', 'yearly'];
-const REPEAT_MONTHS = { monthly: 1, quarterly: 3, halfYearly: 6, yearly: 12 } as const;
+export const REPEATS: RepeatPreset[] = ['daily', 'weekly', 'monthly', 'quarterly', 'halfYearly', 'yearly'];
+
+export type RepeatRule = { count: number; unit: RepeatUnit } | { days: number[] };
+
+const PRESET_RULES: Record<RepeatPreset, { count: number; unit: RepeatUnit }> = {
+  daily: { count: 1, unit: 'day' },
+  weekly: { count: 1, unit: 'week' },
+  monthly: { count: 1, unit: 'month' },
+  quarterly: { count: 3, unit: 'month' },
+  halfYearly: { count: 6, unit: 'month' },
+  yearly: { count: 1, unit: 'year' },
+};
+const SINGLE: Record<RepeatUnit, RepeatPreset> = { day: 'daily', week: 'weekly', month: 'monthly', year: 'yearly' };
+
+const isPreset = (value: unknown): value is RepeatPreset => REPEATS.includes(value as RepeatPreset);
+
+// Null for anything this version does not understand.
+export function parseRepeat(value: unknown): RepeatRule | null {
+  if (isPreset(value)) return PRESET_RULES[value];
+  if (typeof value !== 'string') return null;
+  const every = /^every:([1-9]\d?):(day|week|month|year)$/.exec(value);
+  if (every) return { count: Number(every[1]), unit: every[2] as RepeatUnit };
+  if (!/^days:[0-6](,[0-6])*$/.test(value)) return null;
+  const days = value.slice(5).split(',').map(Number);
+  return new Set(days).size === days.length ? { days } : null;
+}
 
 export function isTaskRepeat(value: unknown): value is TaskRepeat {
-  return REPEATS.includes(value as TaskRepeat);
+  return parseRepeat(value) !== null;
+}
+
+export function isCustomRepeat(repeat: TaskRepeat | null): boolean {
+  return repeat !== null && !isPreset(repeat);
+}
+
+// A custom choice that matches a simple one is saved as that, so both behave the same.
+export function toRepeat(rule: RepeatRule): TaskRepeat {
+  if ('days' in rule) return rule.days.length === 7 ? 'daily' : `days:${[...rule.days].sort().join(',')}`;
+  return rule.count === 1 ? SINGLE[rule.unit] : `every:${rule.count}:${rule.unit}`;
+}
+
+// Weekday numbers in the order the app shows a week.
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+export const weekdayLabel = (day: number) => WEEKDAYS[WEEK_ORDER.indexOf(day)];
+
+export function repeatLabel(repeat: TaskRepeat | null): string {
+  if (isPreset(repeat)) return copy.task.repeat[repeat];
+  const rule = parseRepeat(repeat);
+  if (!rule) return copy.task.repeatNone;
+  if ('days' in rule)
+    return WEEK_ORDER.filter((day) => rule.days.includes(day))
+      .map(weekdayLabel)
+      .join(', ');
+  return fmt(copy.task.repeatEvery[rule.unit], { count: rule.count });
 }
 
 export function isTaskPriority(value: unknown): value is TaskPriority {
@@ -278,10 +328,25 @@ export function taskToNewFields(input: TaskInput): {
   };
 }
 
+function nextDueDate(rule: RepeatRule, dueDate: string | null, finishedOn: string): string {
+  // Finishing early must not bring back the same day, so day-by-day repeats also pass the old due date.
+  const after = dueDate && dueDate > finishedOn ? dueDate : finishedOn;
+  if ('days' in rule) {
+    let next = addDays(after, 1);
+    while (!rule.days.includes(parseLocalDate(next).getDay())) next = addDays(next, 1);
+    return next;
+  }
+  const { count, unit } = rule;
+  if (unit === 'day') return addDays(count === 1 ? after : finishedOn, count);
+  if (unit === 'week') return addDays(finishedOn, count * 7);
+  return addMonths(finishedOn, unit === 'year' ? count * 12 : count);
+}
+
 // The next date counts from the day the task was finished, so late care moves the following one.
 export function nextOccurrence(task: Task, finishedOn: string): ReturnType<typeof taskToNewFields> | null {
-  if (!task.repeat) return null;
-  const dueDate = task.repeat === 'weekly' ? addDays(finishedOn, 7) : addMonths(finishedOn, REPEAT_MONTHS[task.repeat]);
+  const rule = parseRepeat(task.repeat);
+  if (!rule) return null;
+  const dueDate = nextDueDate(rule, task.dueDate, finishedOn);
   return {
     ...taskToNewFields({ ...task, dueDate }),
     subtasks: task.subtasks.map((item) => ({ ...item, isDone: false })),

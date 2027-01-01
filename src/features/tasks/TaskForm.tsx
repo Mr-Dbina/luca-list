@@ -9,12 +9,13 @@ import { BottomSheet, ConfirmDialog } from '@/components/overlays';
 import { AppButton, AppText, IconButton, InlineBanner, SegmentedControl, TextField } from '@/components/ui';
 import { projectTint } from '@/features/projects/projectTint';
 import { useProjects } from '@/features/projects/ProjectsProvider';
-import { copy, copyText } from '@/lib/copy';
+import { copy, copyText, fmt } from '@/lib/copy';
 import { AppError } from '@/lib/errors';
 import { radius, spacing, useTheme } from '@/theme';
 import type { TaskPriority, TaskRepeat } from '@/types/domain';
 
-import { REPEATS, validateTaskInput } from './taskRules';
+import { CustomRepeat } from './CustomRepeat';
+import { isCustomRepeat, repeatLabel, REPEATS, validateTaskInput } from './taskRules';
 
 export interface TaskFormValues {
   title: string;
@@ -125,7 +126,11 @@ function SelectOption({
   );
 }
 
-const repeatLabel = (repeat: TaskRepeat | null) => (repeat ? copy.task.repeat[repeat] : copy.task.repeatNone);
+function repeatHelp(repeat: TaskRepeat | null): string | null {
+  if (!repeat) return null;
+  if (repeat === 'daily') return copy.task.field.repeatHelpDaily;
+  return repeat.startsWith('days:') ? copy.task.field.repeatHelpDays : copy.task.field.repeatHelp;
+}
 
 export function TaskForm({
   heading,
@@ -154,6 +159,7 @@ export function TaskForm({
   const [saving, setSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
   const [discardRepeat, setDiscardRepeat] = useState<(() => void) | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -186,6 +192,11 @@ export function TaskForm({
       return next;
     });
     setError(null);
+  };
+
+  const pickRepeat = (repeat: TaskRepeat | null) => {
+    set('repeat', repeat);
+    setRepeatOpen(false);
   };
 
   const submit = async () => {
@@ -288,9 +299,12 @@ export function TaskForm({
               label={copy.task.field.repeat}
               value={repeatLabel(values.repeat)}
               icon={<Ionicons name="repeat-outline" size={20} color={colors.textMuted} />}
-              onPress={() => setRepeatOpen(true)}
+              onPress={() => {
+                setCustomOpen(false);
+                setRepeatOpen(true);
+              }}
               disabled={saving}
-              helper={values.repeat ? copy.task.field.repeatHelp : null}
+              helper={repeatHelp(values.repeat)}
             />
           ) : null}
           <SegmentedControl
@@ -328,18 +342,34 @@ export function TaskForm({
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <BottomSheet visible={repeatOpen} onDismiss={() => setRepeatOpen(false)} title={copy.task.field.repeat}>
-        {[null, ...REPEATS].map((item) => (
-          <SelectOption
-            key={item ?? 'none'}
-            label={repeatLabel(item)}
-            selected={values.repeat === item}
-            onPress={() => {
-              set('repeat', item);
-              setRepeatOpen(false);
-            }}
-          />
-        ))}
+      <BottomSheet
+        visible={repeatOpen}
+        onDismiss={() => setRepeatOpen(false)}
+        title={customOpen ? copy.task.repeatCustom.title : copy.task.field.repeat}
+      >
+        {customOpen ? (
+          <CustomRepeat repeat={values.repeat} onBack={() => setCustomOpen(false)} onDone={pickRepeat} />
+        ) : (
+          <>
+            {[null, ...REPEATS].map((item) => (
+              <SelectOption
+                key={item ?? 'none'}
+                label={repeatLabel(item)}
+                selected={values.repeat === item}
+                onPress={() => pickRepeat(item)}
+              />
+            ))}
+            <SelectOption
+              label={
+                isCustomRepeat(values.repeat)
+                  ? fmt(copy.task.repeatCustom.chosen, { repeat: repeatLabel(values.repeat) })
+                  : copy.task.repeatCustom.title
+              }
+              selected={isCustomRepeat(values.repeat)}
+              onPress={() => setCustomOpen(true)}
+            />
+          </>
+        )}
       </BottomSheet>
 
       <BottomSheet visible={pickerOpen} onDismiss={() => setPickerOpen(false)} title={copy.project.pickerTitle}>

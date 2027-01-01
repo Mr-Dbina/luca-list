@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -6,6 +6,7 @@ import { copy } from '@/lib/copy';
 import { darkColors, lightColors, ThemeProvider } from '@/theme';
 
 import { TaskForm, type TaskFormValues } from '../TaskForm';
+import { repeatLabel } from '../taskRules';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -114,4 +115,71 @@ it.each([
   const user = await renderForm({ repeat: 'yearly' });
   await user.press(field(copy.task.repeat.yearly));
   expect(StyleSheet.flatten(option(copy.task.repeat.yearly).props.style).backgroundColor).toBe(colors.accentSoft);
+});
+
+describe('custom repeat', () => {
+  const custom = copy.task.repeatCustom;
+  const press = (role: 'button' | 'checkbox' | 'radio', name: string) =>
+    userEvent.setup().press(screen.getByRole(role, { name }));
+  const openCustom = async (repeat: TaskFormValues['repeat'] = null, label: string = custom.title) => {
+    await renderForm({ repeat });
+    await press('button', `${copy.task.field.repeat}, ${repeatLabel(repeat)}`);
+    await press('radio', label);
+  };
+  const count = () => screen.getByLabelText(custom.count);
+  const done = () => screen.getByRole('button', { name: copy.action.done });
+
+  it('repeats every day', async () => {
+    await renderForm();
+    await press('button', `${copy.task.field.repeat}, ${copy.task.repeatNone}`);
+    await press('radio', copy.task.repeat.daily);
+    expect(screen.getByText(copy.task.field.repeatHelpDaily)).toBeOnTheScreen();
+    await press('button', copy.task.save);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ repeat: 'daily' }));
+  });
+
+  it('sets a number and a unit, and refuses a number out of range', async () => {
+    await openCustom();
+    for (const bad of ['0', '100', 'a', '1.']) await fireEvent.changeText(count(), bad);
+    expect(count().props.value).toBe('2');
+    await fireEvent.changeText(count(), '');
+    expect(done()).toBeDisabled();
+    await fireEvent.changeText(count(), '3');
+    await press('radio', custom.units.week);
+    await press('button', copy.action.done);
+    expect(field('Every 3 weeks')).toBeOnTheScreen();
+    await press('button', copy.task.save);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ repeat: 'every:3:week' }));
+  });
+
+  it('sets days of the week', async () => {
+    await openCustom();
+    await press('radio', custom.days);
+    expect(done()).toBeDisabled();
+    for (const day of ['Fri', 'Mon', 'Tue', 'Tue']) await press('checkbox', day);
+    await press('button', copy.action.done);
+    expect(field('Mon, Fri')).toBeOnTheScreen();
+    expect(screen.getByText(copy.task.field.repeatHelpDays)).toBeOnTheScreen();
+    await press('button', copy.task.save);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ repeat: 'days:1,5' }));
+  });
+
+  it('shows the saved choice again, and Back keeps it', async () => {
+    await openCustom('days:1,5', 'Custom: Mon, Fri');
+    expect(screen.getByRole('checkbox', { name: 'Mon' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Tue' })).not.toBeChecked();
+    await press('checkbox', 'Tue');
+    await press('button', custom.back);
+    expect(option('Custom: Mon, Fri')).toBeSelected();
+  });
+
+  it.each([
+    ['light', lightColors],
+    ['dark', darkColors],
+  ])('uses the %s palette', async (scheme, colors) => {
+    mockScheme = scheme;
+    await openCustom('days:1', 'Custom: Mon');
+    const day = screen.getByRole('checkbox', { name: 'Mon' });
+    expect(StyleSheet.flatten(day.props.style).backgroundColor).toBe(colors.accent);
+  });
 });

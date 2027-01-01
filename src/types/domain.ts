@@ -1,6 +1,9 @@
 export type TaskPriority = 'high' | 'medium' | 'low';
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
-export type TaskRepeat = 'weekly' | 'monthly' | 'quarterly' | 'halfYearly' | 'yearly';
+export type RepeatPreset = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'halfYearly' | 'yearly';
+export type RepeatUnit = 'day' | 'week' | 'month' | 'year';
+// Custom repeats are text too, such as "every:3:day" or "days:1,3,5" (0 is Sunday).
+export type TaskRepeat = RepeatPreset | `every:${number}:${RepeatUnit}` | `days:${string}`;
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 export interface Subtask {

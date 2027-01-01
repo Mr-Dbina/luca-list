@@ -39,6 +39,7 @@ import {
   toggleAllSubtasks,
   toggleSubtask,
   validateSubtaskInput,
+  repeatLabel,
 } from '@/features/tasks/taskRules';
 import { deleteTask, getTask, newSubtaskId, saveChecklist } from '@/features/tasks/taskService';
 import { copy, copyText, fmt } from '@/lib/copy';
@@ -255,7 +256,7 @@ export default function TaskDetailScreen() {
             <View style={[styles.chip, { backgroundColor: colors.surface2 }]}>
               <Ionicons name="repeat-outline" size={14} color={colors.textMuted} />
               <AppText variant="caption" muted>
-                {copy.task.repeat[task.repeat]}
+                {repeatLabel(task.repeat)}
               </AppText>
             </View>
           ) : null}

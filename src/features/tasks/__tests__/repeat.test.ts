@@ -1,7 +1,7 @@
 import { addMonths } from '@/lib/dates';
 import type { Task } from '@/types/domain';
 
-import { nextOccurrence } from '../taskRules';
+import { isTaskRepeat, nextOccurrence, repeatLabel, toRepeat } from '../taskRules';
 import { createTask, deleteTask, saveChecklist, toggleAllSubtasks, updateTask } from '../taskService';
 
 const mockSync = jest.fn();
@@ -57,6 +57,58 @@ it('saves a repeat without a due date, and dates the next task from the finish d
   expect(mockWrite.mock.lastCall?.[0]).toMatchObject([{ data: { dueDate: null, repeat: 'quarterly' } }]);
   const { created } = await toggleAllSubtasks('alice', task({ dueDate: null, dueTime: null, repeat: 'weekly' }), NOW);
   expect(created).toMatchObject({ dueDate: '2026-12-07', dueTime: null, repeat: 'weekly' });
+});
+
+// 2026-12-30 is a Wednesday. `due` is the finished task's own date.
+it.each([
+  ['daily', null, '2026-12-31', '2027-01-01'],
+  ['daily', '2026-12-25', '2026-12-30', '2026-12-31'],
+  ['daily', '2026-12-31', '2026-12-30', '2027-01-01'],
+  ['every:3:day', '2026-12-30', '2026-12-30', '2027-01-02'],
+  ['every:2:week', null, '2026-12-30', '2027-01-13'],
+  ['every:2:month', null, '2026-12-31', '2027-02-28'],
+  ['every:2:year', null, '2026-12-30', '2028-12-30'],
+  ['days:1,3,5', '2026-12-30', '2026-12-30', '2027-01-01'],
+  ['days:1,3,5', '2026-12-30', '2026-12-29', '2027-01-01'],
+  ['days:1,3,5', '2026-12-23', '2026-12-29', '2026-12-30'],
+  ['days:3', null, '2026-12-30', '2027-01-06'],
+  ['days:0', null, '2026-12-30', '2027-01-03'],
+] as const)('%s, due %s and finished %s, is next due %s', (repeat, dueDate, finishedOn, expected) => {
+  expect(nextOccurrence(task({ repeat, dueDate }), finishedOn)).toMatchObject({ dueDate: expected, repeat });
+});
+
+it('reads only repeats it understands', () => {
+  for (const value of ['daily', 'every:99:week', 'days:0,6']) expect(isTaskRepeat(value)).toBe(true);
+  for (const value of [
+    'every:0:day',
+    'every:100:day',
+    'every:2:hour',
+    'days:',
+    'days:7',
+    'days:1,1',
+    'toString',
+    3,
+    null,
+  ]) {
+    expect(isTaskRepeat(value)).toBe(false);
+  }
+});
+
+it('names custom repeats and saves simple ones as the simple choice', () => {
+  expect(repeatLabel('every:3:day')).toBe('Every 3 days');
+  expect(repeatLabel('days:0,1,5')).toBe('Mon, Fri, Sun');
+  expect(toRepeat({ count: 1, unit: 'day' })).toBe('daily');
+  expect(toRepeat({ count: 1, unit: 'year' })).toBe('yearly');
+  expect(toRepeat({ days: [6, 5, 4, 3, 2, 1, 0] })).toBe('daily');
+  expect(toRepeat({ days: [5, 1, 3] })).toBe('days:1,3,5');
+});
+
+it('saves and carries on a custom repeat', async () => {
+  await createTask('alice', { title: 'Gym', repeat: 'days:1,3,5' });
+  expect(mockWrite.mock.lastCall?.[0]).toMatchObject([{ data: { repeat: 'days:1,3,5' } }]);
+  mockSaved = { repeat: 'days:1,3,5' };
+  const { created } = await toggleAllSubtasks('alice', task({ repeat: 'days:1,3,5' }), NOW);
+  expect(created).toMatchObject({ dueDate: '2026-12-02', repeat: 'days:1,3,5' });
 });
 
 it('clamps month ends, including leap years', () => {
